@@ -50,6 +50,27 @@ use App\Http\Controllers\Api\AdminUserDocumentController;
 */
 
 Route::middleware('auth:sanctum')->group(function () {
+    Route::prefix('company-document-releases')->name('company-document-releases.')->group(function () {
+        $controller = \App\Http\Controllers\Api\CompanyDocumentReleaseController::class;
+        Route::get('/', [$controller, 'index'])->name('index');
+        Route::get('/{companyDocumentRelease}', [$controller, 'show'])->name('show');
+        Route::get('/{companyDocumentRelease}/recipients', [$controller, 'recipients'])->name('recipients');
+        Route::post('/{companyDocumentRelease}/sign', [$controller, 'sign'])->middleware('throttle:5,1')->name('sign');
+    });
+    Route::prefix('company-documents')->name('company-documents.')->group(function () {
+        $controller = \App\Http\Controllers\Api\CompanyDocumentController::class;
+        Route::get('/', [$controller, 'index'])->name('index');
+        Route::post('/', [$controller, 'store'])->name('store');
+        Route::get('/tasks', [$controller, 'tasks'])->name('tasks');
+        Route::get('/assignees', [$controller, 'assignees'])->name('assignees');
+        Route::get('/{companyDocument}', [$controller, 'show'])->name('show');
+        Route::put('/{companyDocument}', [$controller, 'update'])->name('update');
+        Route::get('/{companyDocument}/events', [$controller, 'events'])->name('events');
+        Route::post('/{companyDocument}/assign', [$controller, 'assign'])->name('assign');
+        Route::post('/{companyDocument}/workflow', [$controller, 'workflow'])->name('workflow');
+        Route::post('/{companyDocument}/release', [\App\Http\Controllers\Api\CompanyDocumentReleaseController::class, 'store'])->name('release');
+        Route::get('/{companyDocument}/releases', [\App\Http\Controllers\Api\CompanyDocumentReleaseController::class, 'releases'])->name('releases');
+    });
     // User profile
     Route::get('/user',             [UserController::class, 'me']);
     Route::post('/user/avatar',     [UserController::class, 'updateAvatar']);
@@ -57,6 +78,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/user/password',  [UserController::class, 'updatePassword']);
 
     // Extended profile (user_profiles / experiences / documents)
+    Route::get('/profile/signature', [\App\Http\Controllers\Api\UserSignatureController::class, 'show'])->name('profile.signature.show');
+    Route::post('/profile/signature', [\App\Http\Controllers\Api\UserSignatureController::class, 'store'])->name('profile.signature.store');
+    Route::delete('/profile/signature', [\App\Http\Controllers\Api\UserSignatureController::class, 'destroy'])->name('profile.signature.destroy');
     Route::get('/profile',    [UserProfileController::class, 'show']);
     Route::put('/profile',    [UserProfileController::class, 'update']);
     Route::get('/profile/experiences',               [UserExperienceController::class, 'index']);
@@ -259,4 +283,3 @@ Route::prefix('external')->group(function () {
         Route::post('/time-logs/punches', [ExternalTimeLogPunchController::class, 'batch']);
     });
 });
-

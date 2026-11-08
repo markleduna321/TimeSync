@@ -1,6 +1,6 @@
 ================================================================================
   TIMESYNC — COMPLETE USER GUIDE
-  Last Updated: May 2026
+  Last Updated: November 2026
 ================================================================================
 
 This guide covers every feature of TimeSync from initial setup to daily
@@ -47,6 +47,9 @@ TABLE OF CONTENTS
     6.4  Leave Monetization
   PART 7 — REPORTS (Admin)
   PART 8 — PROFILE MANAGEMENT (All Users)
+  PART 9 — COMPANY POLICIES & DOCUMENTS (Authoring and Approval)
+    9.1  Reusable E-Signature (Profile)
+    9.2  Release, Employee Signing, and Completion Tracking
 
 ================================================================================
 PART 1 — ROLES & ACCESS LEVELS
@@ -864,6 +867,164 @@ YEAR-END:
   2.  Run Leave Monetization for unused VL  (Admin > Leave Monetization)
   3.  Bulk Allocate new Leave Credits for the new year
 
+
+================================================================================
+PART 9 — COMPANY POLICIES & DOCUMENTS (Authoring and Approval)
+================================================================================
+
+ACCESS
+  Only admins and superadmins can open Administration > Company Documents
+  (/admin/company-documents), create documents, edit them, and assign people.
+  This is separate from the existing 201 Documents employee-file module.
+  All users can open Document Tasks (/document-tasks); only their assigned
+  pending reviews and approvals appear there.
+
+AUTHORING
+  1. Choose Create document. Enter a title, category, and optional document
+     header.
+  2. Write the document using headings, fonts, sizes, colors, highlighting,
+     alignment, lists, tables, and embedded PNG/JPEG images (up to 500 KB each).
+  3. Save draft. Documents must contain text before submission for review.
+  4. Assign any user as reviewer. Select a manager, admin, or superadmin as
+     approver. Search and paginate the eligible-user lists.
+  5. Save assignments, then Submit for review.
+
+WORKFLOW
+  Draft > In Review > Reviewed > Pending Approval > Approved > Released.
+  The assigned reviewer marks the document reviewed or requests changes.
+  An admin/superadmin submits the reviewed document for approval.
+  The assigned eligible approver approves it or requests changes.
+  Admins and superadmins may perform every step, including self-approval.
+  Requesting changes requires a comment and returns the document to Draft.
+  Assignments can only change while the document is a Draft.
+
+VERSIONS AND HISTORY
+  Saving content or metadata changes creates a new stored version and returns
+  the document to Draft, invalidating previous review and approval.
+  Workflow history records actors, comments, assignments, and version numbers.
+  If another user changes the document, reload the latest version before
+  continuing. Reloading discards unsaved edits only after confirmation.
+
+PREVIEW
+  Preview / Print displays the saved version. Use Print / Save as PDF and
+  select Save as PDF in the browser print dialog. Unsaved edits are excluded.
+
+RELEASE
+  Approved documents are not visible to all users until explicitly released.
+  Admins/superadmins release them as described in section 9.2.
+  Reusable profile signatures are available as described in section 9.1;
+  these are image-based signatures, not certificate-backed signing.
+  Deployment requires the company-document migration to be applied.
+
+9.1  Reusable E-Signature (Profile)
+------------------------------------------------------------------------
+  Open Profile > E-Signature. Every signed-in user manages only their own
+  saved signature; even admins cannot retrieve or change another user's
+  signature through these endpoints.
+
+  DRAW:
+    Draw with a mouse, pen, or touch. Choose Use drawing to prepare a preview.
+    Clear drawing resets the pad. A blank pad cannot be used.
+  UPLOAD:
+    Choose Upload image and select your own signature as PNG/JPEG, up to
+    512 KB, between 20 x 10 and 2000 x 2000 pixels. SVG is not supported.
+    Upload is the keyboard-accessible alternative to drawing.
+  SAVE:
+    Inspect the unsaved preview, then choose Save signature. Selecting a file
+    or preparing a drawing does not automatically save or sign anything.
+  REPLACE/REMOVE:
+    Replacements and removals require confirmation. Removed signatures are
+    unavailable for new signing. Historical images and hashes are retained
+    privately for evidence and future signed-document compatibility.
+    If another session changes your signature, reload before continuing.
+
+  Signature images are normalized to PNG and stored outside public storage.
+  Image metadata is stripped; previews require authentication and responses
+  are not cacheable. Storage paths are not exposed.
+  Deployment requires the user-signatures migration and PHP GD extension.
+
+  IMPORTANT:
+    Saving a reusable signature does not sign any company document.
+    Signing requires explicit consent and the user's current password for
+    each released document version.
+
+9.2  Release, Employee Signing, and Completion Tracking
+------------------------------------------------------------------------
+  ADMIN RELEASE:
+    Open an Approved document and choose Release to all users or Release to
+    selected users. For selected users, search by name, paginate the user
+    list, and select one or more recipients. Selections remain visible when
+    moving between search results/pages. Review the selected names/count
+    before confirming the release.
+    The system freezes the saved version and its recipient list. All-user
+    releases include everyone registered at release time; selected-user
+    releases include only those selected. Future users are not added
+    retroactively. Recipients cannot be changed on an existing release.
+    Each recipient receives an immediate in-app notification and a queued
+    HTML email invitation with an Open document & sign link.
+    Release, recipient records, in-app notifications, and email queue jobs
+    are committed together; enqueue failures leave the document Approved.
+    A successful release means email invitations are queued, not necessarily
+    delivered. Mail failures are retried separately without undoing release.
+    Unselected employees cannot view/sign the release and are not notified.
+    Admins retain oversight/tracking, but cannot sign unless selected.
+
+  EMPLOYEE SIGNING:
+    Open Company Documents in the sidebar or use the in-app notification or
+    email's Open document & sign link. Email links require signing in to your
+    own recipient account. Filter Pending signature/Signed and open a release.
+    Read the document. Save an e-signature in Profile if you do not have one.
+    Choose Sign this document, inspect your signature, explicitly accept the
+    displayed consent, and enter your current password. Choose Apply signature.
+    No signature is applied automatically. Signing cannot be repeated for the
+    same release, and password confirmation is limited to five attempts/minute.
+    Incorrect passwords show inline errors. Passwords are not stored in signing
+    records. If the signature or version changes, reload before trying again.
+
+  SIGNED COPIES:
+    The signed copy retains the exact document version, signing time, signer
+    name, consent wording, signature image/hash, and evidence hash. Signature
+    images in signing records are encrypted using the application encryption
+    key. Preserve that key and database backups for historical access.
+    Replacing/removing your profile signature never changes a signed copy.
+    Preview signed copy / Print includes signature evidence. Use the browser's
+    Save as PDF option to export it; this is not a certified digital-signing
+    provider or certificate-backed PDF signature.
+
+  COMPLETION:
+    In the admin document dialog, Released versions & signing completion shows
+    signed/total and pending counts for each release. View recipients lists
+    pending/signed users with pagination and filters. Managers and employees
+    cannot access other users' signing records or signature images.
+    Lifecycle status (Draft/Reviewed/Approved/Released) is separate from signing
+    completion; a Released version may still have pending recipients.
+
+  REVISIONS:
+    Editing a Released document creates a new Draft version without changing
+    earlier released versions or signatures. Review, approve, and release the
+    revision again; the new release requests fresh signatures from its own
+    recipient snapshot. Earlier releases remain available in employee history.
+
+  DEPLOYMENT:
+    Apply the company-document-releases migration and the existing jobs-table
+    migration. Document email jobs explicitly use Laravel's database queue
+    and the default queue name configured for that connection.
+    The database queue must use the application database (DB_QUEUE_CONNECTION
+    unset or matching the application database connection). Queue jobs are
+    inserted within the release transaction so they cannot be delivered
+    before release commits.
+    Configure a real MAIL_MAILER (such as smtp), sender, provider credentials,
+    and an APP_URL reachable by employees. The log/array mailers do not deliver
+    emails. Do not use a fallback that silently substitutes logging for delivery.
+    Run a supervised worker for the database connection and configured queue:
+      php artisan queue:work database --queue=default
+    Replace default if the database connection uses a custom queue name.
+    Each email is sent separately; other recipients' addresses are not exposed.
+    Failed emails retry up to three attempts with 60/300-second backoff.
+    Monitor failed_jobs and application logs; terminal failures log the
+    release UUID. Use Laravel's targeted queue:retry command after resolving
+    delivery failures. Signing and in-app notifications remain available
+    while email delivery is pending or failed. Restart workers after deployment.
 
 ================================================================================
   END OF GUIDE

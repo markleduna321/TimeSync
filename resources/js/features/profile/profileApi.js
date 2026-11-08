@@ -4,8 +4,20 @@ import { baseQueryWithCsrf } from '@/features/csrfBaseQuery';
 export const profileApi = createApi({
     reducerPath: 'profileApi',
     baseQuery: baseQueryWithCsrf('/api'),
-    tagTypes: ['MyProfile', 'Experiences', 'Documents'],
+    tagTypes: ['MyProfile', 'Experiences', 'Documents', 'MySignature'],
     endpoints: (builder) => ({
+        getMySignature: builder.query({
+            query: () => '/profile/signature',
+            providesTags: ['MySignature'],
+        }),
+        saveMySignature: builder.mutation({
+            query: (body) => ({ url: '/profile/signature', method: 'POST', body }),
+            invalidatesTags: ['MySignature'],
+        }),
+        removeMySignature: builder.mutation({
+            query: (expected_signature) => ({ url: '/profile/signature', method: 'DELETE', body: { expected_signature } }),
+            invalidatesTags: ['MySignature'],
+        }),
 
         /* ── Extended Profile ──────────────────────────────── */
 
@@ -69,6 +81,9 @@ export const profileApi = createApi({
 });
 
 export const {
+    useGetMySignatureQuery,
+    useSaveMySignatureMutation,
+    useRemoveMySignatureMutation,
     useGetMyProfileQuery,
     useUpdateMyProfileMutation,
     useGetMyExperiencesQuery,

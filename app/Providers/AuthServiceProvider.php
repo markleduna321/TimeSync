@@ -2,13 +2,13 @@
 
 namespace App\Providers;
 
-use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
-use Illuminate\Support\Facades\Gate;
 use App\Models\Account;
 use App\Models\AllowanceType;
 use App\Models\AttendanceCorrection;
-use App\Models\Department;
+use App\Models\CompanyDocument;
+use App\Models\CompanyDocumentRelease;
 use App\Models\DeductionType;
+use App\Models\Department;
 use App\Models\Holiday;
 use App\Models\Payslip;
 use App\Models\Schedule;
@@ -22,16 +22,19 @@ use App\Models\UserBreakConfig;
 use App\Models\UserDocument;
 use App\Models\UserExperience;
 use App\Models\UserProfile;
+use App\Models\UserSignature;
 use App\Policies\AccountPolicy;
 use App\Policies\AllowanceTypePolicy;
 use App\Policies\AttendanceCorrectionPolicy;
 use App\Policies\BreakConfigPolicy;
-use App\Policies\DepartmentPolicy;
+use App\Policies\CompanyDocumentPolicy;
+use App\Policies\CompanyDocumentReleasePolicy;
 use App\Policies\DeductionTypePolicy;
+use App\Policies\DepartmentPolicy;
 use App\Policies\HolidayPolicy;
 use App\Policies\PayslipPolicy;
-use App\Policies\SchedulePolicy;
 use App\Policies\ScheduleOverridePolicy;
+use App\Policies\SchedulePolicy;
 use App\Policies\TeamPolicy;
 use App\Policies\TimeLogPolicy;
 use App\Policies\TrainingEntryPolicy;
@@ -40,6 +43,9 @@ use App\Policies\UserDocumentPolicy;
 use App\Policies\UserExperiencePolicy;
 use App\Policies\UserPolicy;
 use App\Policies\UserProfilePolicy;
+use App\Policies\UserSignaturePolicy;
+use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -49,24 +55,27 @@ class AuthServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        Account::class              => AccountPolicy::class,
-        AllowanceType::class        => AllowanceTypePolicy::class,
+        Account::class => AccountPolicy::class,
+        AllowanceType::class => AllowanceTypePolicy::class,
         AttendanceCorrection::class => AttendanceCorrectionPolicy::class,
-        Department::class           => DepartmentPolicy::class,
-        DeductionType::class        => DeductionTypePolicy::class,
-        Holiday::class              => HolidayPolicy::class,
-        Payslip::class              => PayslipPolicy::class,
-        User::class                 => UserPolicy::class,
-        UserAllowance::class        => UserAllowancePolicy::class,
-        TimeLog::class              => TimeLogPolicy::class,
-        Schedule::class             => SchedulePolicy::class,
-        ScheduleOverride::class     => ScheduleOverridePolicy::class,
-        UserBreakConfig::class      => BreakConfigPolicy::class,
-        Team::class                 => TeamPolicy::class,
-        TrainingEntry::class        => TrainingEntryPolicy::class,
-        UserDocument::class         => UserDocumentPolicy::class,
-        UserExperience::class       => UserExperiencePolicy::class,
-        UserProfile::class          => UserProfilePolicy::class,
+        CompanyDocument::class => CompanyDocumentPolicy::class,
+        CompanyDocumentRelease::class => CompanyDocumentReleasePolicy::class,
+        Department::class => DepartmentPolicy::class,
+        DeductionType::class => DeductionTypePolicy::class,
+        Holiday::class => HolidayPolicy::class,
+        Payslip::class => PayslipPolicy::class,
+        User::class => UserPolicy::class,
+        UserAllowance::class => UserAllowancePolicy::class,
+        TimeLog::class => TimeLogPolicy::class,
+        Schedule::class => SchedulePolicy::class,
+        ScheduleOverride::class => ScheduleOverridePolicy::class,
+        UserBreakConfig::class => BreakConfigPolicy::class,
+        Team::class => TeamPolicy::class,
+        TrainingEntry::class => TrainingEntryPolicy::class,
+        UserDocument::class => UserDocumentPolicy::class,
+        UserExperience::class => UserExperiencePolicy::class,
+        UserProfile::class => UserProfilePolicy::class,
+        UserSignature::class => UserSignaturePolicy::class,
     ];
 
     /**
@@ -76,8 +85,14 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        // Privileged users bypass all policy checks globally.
-        Gate::before(function ($user, $ability) {
+        // Document assignments and personal signatures must not bypass their policies.
+        Gate::before(function ($user, $ability, array $arguments) {
+            $resource = $arguments[0] ?? null;
+            if ($resource === CompanyDocument::class || $resource instanceof CompanyDocument
+                || $resource === CompanyDocumentRelease::class || $resource instanceof CompanyDocumentRelease
+                || $resource === UserSignature::class || $resource instanceof UserSignature) {
+                return null;
+            }
             if ($user->hasAnyRole(['super_admin', 'admin', 'manager'])) {
                 return true;
             }

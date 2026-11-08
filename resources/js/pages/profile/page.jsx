@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { User, CalendarCheck, FileText, Settings, Loader2 } from 'lucide-react';
+import { User, CalendarCheck, FileText, Settings, Loader2, PenLine } from 'lucide-react';
 import MainLayout from '@/Layouts/MainLayout';
 import { useGetMyProfileQuery } from '@/features/profile/profileApi';
 
@@ -9,6 +9,7 @@ import LeaveCreditsTab     from './_sections/ExperiencesTab';   // renamed inter
 import DocumentsTab        from './_sections/DocumentsTab';
 import AccountSettingsTab  from './_sections/CustomizationTab'; // renamed internally
 import EditProfileModal    from './_sections/EditProfileModal';
+import SignatureTab from './_sections/SignatureTab';
 
 /* ── Tab definitions ──────────────────────────────────────────────── */
 const TABS = [
@@ -16,6 +17,7 @@ const TABS = [
     { key: 'leave',     label: 'Leave Credits',    icon: CalendarCheck },
     { key: 'documents', label: 'Documents',        icon: FileText      },
     { key: 'settings',  label: 'Account Settings', icon: Settings      },
+    { key: 'signature', label: 'E-Signature', icon: PenLine },
 ];
 
 export default function ProfilePage() {
@@ -65,6 +67,7 @@ export default function ProfilePage() {
                 {activeTab === 'leave'     && <LeaveCreditsTab />}
                 {activeTab === 'documents' && <DocumentsTab />}
                 {activeTab === 'settings'  && <AccountSettingsTab />}
+                {activeTab === 'signature' && <SignatureTab />}
             </div>
 
             {/* Edit profile modal */}

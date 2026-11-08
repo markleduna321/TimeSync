@@ -18,6 +18,7 @@ import { notificationsApi } from '@/features/notifications/notificationsApi';
 import { leaveApi } from '@/features/leave/leaveApi';
 import { profileApi } from '@/features/profile/profileApi';
 import { adminDocumentsApi } from '@/features/admin/adminDocumentsApi';
+import { companyDocumentsApi } from '@/features/company-documents/companyDocumentsApi';
 import { baseQueryWithCsrf } from '@/features/csrfBaseQuery';
 
 // Base RTK Query API - extend this from `features/*` later.
@@ -55,6 +56,7 @@ const store = configureStore({
 		[leaveApi.reducerPath]: leaveApi.reducer,
 		[profileApi.reducerPath]: profileApi.reducer,
 		[adminDocumentsApi.reducerPath]: adminDocumentsApi.reducer,
+		[companyDocumentsApi.reducerPath]: companyDocumentsApi.reducer,
 	},
 	middleware: (getDefaultMiddleware) =>
 		getDefaultMiddleware().concat(
@@ -75,6 +77,7 @@ const store = configureStore({
 			leaveApi.middleware,
 			profileApi.middleware,
 			adminDocumentsApi.middleware,
+			companyDocumentsApi.middleware,
 		),
 });
 

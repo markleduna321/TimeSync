@@ -1,0 +1,179 @@
+### Phase 1: Company document authoring, assignments, review and approval
+
+- **Timestamp:** 2026-11-08, completion after 18:17 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, Frontend, UI/UX, QA
+- **Files Modified/Created:**
+  - `../package.json`, `../package-lock.json` - Declare and install Tiptap editor packages.
+  - `../database/migrations/2026_11_08_000001_create_company_documents_tables.php` - Reversible document, version, and event tables; applied and confirmed as migration batch 5.
+  - `../app/Models/CompanyDocument.php`, `../app/Models/CompanyDocumentVersion.php`, `../app/Models/CompanyDocumentEvent.php` - UUID document routing, stored versions, and workflow events.
+  - `../app/Policies/CompanyDocumentPolicy.php` - Admin management and assigned-user review/approval authorization.
+  - `../app/Providers/AuthServiceProvider.php` - Exempt only company documents from the pre-existing global privileged-role bypass.
+  - `../app/Services/CompanyDocumentContentService.php` - Validate supported rich-text structure, formatting, bounded PNG/JPEG images, and escaped HTML rendering.
+  - `../app/Services/CompanyDocumentService.php` - Transactional transitions, optimistic locking, immutable snapshots, and audit events.
+  - `../app/Http/Controllers/Api/CompanyDocumentController.php` - Document management, eligible assignees, assigned tasks, and paginated history.
+  - `../app/Http/Requests/StoreCompanyDocumentRequest.php`, `../app/Http/Requests/UpdateCompanyDocumentRequest.php`, `../app/Http/Requests/AssignCompanyDocumentRequest.php`, `../app/Http/Requests/WorkflowCompanyDocumentRequest.php` - Generated Form Requests for writes.
+  - `../app/Http/Resources/CompanyDocumentResource.php`, `../app/Http/Resources/CompanyDocumentEventResource.php`, `../app/Http/Resources/CompanyDocumentAssigneeResource.php` - Structured resource responses.
+  - `../routes/web.php`, `../routes/api.php` - Named management, task, and JSON API routes.
+  - `../resources/js/features/company-documents/companyDocumentsApi.js` - CSRF-aware RTK Query queries and mutations with cache tags.
+  - `../resources/js/features/company-documents/CompanyDocumentDialog.jsx`, `../resources/js/features/company-documents/DocumentAssignments.jsx`, `../resources/js/features/company-documents/DocumentWorkflow.jsx`, `../resources/js/features/company-documents/DocumentHistory.jsx` - Shared document containers.
+  - `../resources/js/components/ui/DocumentEditor.jsx`, `../resources/js/components/ui/CompanyDocumentList.jsx`, `../resources/js/components/ui/CompanyDocumentPreview.jsx` - Prop-driven editor, paginated list, and sandboxed saved-version print preview.
+  - `../resources/js/pages/admin/company-documents/page.jsx`, `../resources/js/pages/admin/company-documents/_sections/DocumentsSection.jsx` - Admin management page.
+  - `../resources/js/pages/document-tasks/page.jsx`, `../resources/js/pages/document-tasks/_sections/DocumentTasksSection.jsx` - Assigned employee/manager tasks.
+  - `../resources/js/store/index.js`, `../resources/js/components/layout/Sidebar.jsx` - API registration and role-aware navigation.
+  - `../tests/Feature/CompanyDocumentsTest.php` - Isolated in-memory workflow, authorization, versioning, rendering, concurrency, and migration tests.
+  - `../TIMESYNC_USER_GUIDE.txt` - Document authoring workflow and Phase 1 limits.
+- **Issues Encountered:**
+  - Existing global `Gate::before` bypass allowed managers to ignore document policies.
+  - Tiptap `setEditable` emitted an update event that incorrectly marked saved documents dirty.
+  - Integrated-browser hidden-tab scheduling stalled Redux notifications in an early manually mounted fixture.
+- **Resolution:**
+  - Stopped execution and received approval for a document-only exception; regression tests confirm other resources retain their existing bypass.
+  - Suppressed update emission for read-only toggles; fresh-browser regression confirmed saved documents start clean.
+  - Used browser-only scheduling/mocked API fixtures in a fresh QA tab. No browser fixture wrote server-side documents or employee data.
+  - Shared stateful document containers live in the feature folder because both management and assigned-task pages reuse them. Page-specific composition remains in `_sections`; reusable UI components have no Redux/API hooks.
+  - Rich content is stored as validated JSON and rendered through allowlisted tags with escaped text/attributes, rather than accepting arbitrary HTML.
+- **QA Checklist Result:** Pass for Phase 1 scope.
+  - 15 backend tests passed with 204 assertions using a fresh in-memory SQLite database, without migrating or resetting the application's existing data for tests.
+  - Changed PHP files passed syntax checks and repository Pint formatting.
+  - Changed frontend entry points and transitive imports compiled with esbuild in memory; no production bundle was written.
+  - Fresh-browser fixtures verified Draft -> In Review -> Reviewed -> Pending Approval -> Approved, clean editor initialization, saved preview, and its sandbox attributes.
+  - Editor text entry/table insertion and mocked document creation were exercised separately.
+  - Modal geometry fit 375/768/1280-pixel widths; 45 Tab presses remained within the modal.
+  - Full keyboard/assistive-technology coverage, real-account browser integration, and the operating-system print/PDF dialog remain browser verification items; preview content was verified, not PDF export.
+  - All new write endpoints use Form Requests; document APIs use Resources and pagination; policies enforce role and assignment boundaries.
+  - New routes preserve Inertia/JSON separation; existing unrelated route patterns were not altered.
+  - Loading, validation, confirmation, empty-state CTA, UUID, naming, layout, cache, CSRF, and credential checks passed.
+  - No Git commands, destructive commands, database resets, `npm run build`, or new dev servers were used.
+- **Next Steps:** Phase 2 adds drawn/uploaded reusable profile signatures with private storage and ownership checks, awaiting separate approval. Phase 3 adds release, notifications, explicit per-document consent/password confirmation, and signature completion tracking. Approved Phase 1 documents are not released.
+
+### Phase 2: Private reusable profile e-signatures
+
+- **Timestamp:** 2026-11-08, completion after 18:30 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, Frontend, UI/UX, QA
+- **Files Modified/Created:**
+  - `../database/migrations/2026_11_08_000002_create_user_signatures_table.php` - Reversible versioned signature records, applied as batch 6.
+  - `../app/Models/UserSignature.php` - Signature ownership, hash, dimensions, private path, and retirement metadata.
+  - `../app/Policies/UserSignaturePolicy.php`, `../app/Providers/AuthServiceProvider.php` - Owner-only access even for managers/admins/superadmins; other resources retain their previous authorization behavior.
+  - `../config/filesystems.php` - Dedicated private signatures disk with explicit storage exceptions.
+  - `../app/Http/Requests/StoreUserSignatureRequest.php`, `../app/Http/Requests/RemoveUserSignatureRequest.php` - Generated write/removal requests validating image uploads and expected-signature UUIDs.
+  - `../app/Services/UserSignatureService.php` - GD decoding/PNG normalization, transactional versioning, optimistic current-signature checks, retirement, storage cleanup on failure, and integrity-checked previews.
+  - `../app/Http/Resources/UserSignatureResource.php`, `../app/Http/Controllers/Api/UserSignatureController.php` - Private no-store JSON previews and metadata, with a null empty state and no exposed storage path.
+  - `../routes/api.php` - Authenticated own-signature GET/POST/DELETE endpoints.
+  - `../resources/js/features/profile/profileApi.js` - Tagged own-signature query/save/remove endpoints in the already registered API.
+  - `../resources/js/components/ui/SignaturePad.jsx` - Prop-driven mouse/pen/touch canvas with blank-pad guard and explicit preview preparation.
+  - `../resources/js/pages/profile/page.jsx`, `../resources/js/pages/profile/_sections/SignatureTab.jsx` - New profile tab, drawn/uploaded previews, save, confirmation, loading, field errors, and stale-update reload.
+  - `../tests/Feature/UserSignaturesTest.php` - Isolated ownership, format, dimensions, size, history, stale-token, storage-failure, corruption, and migration tests.
+  - `../TIMESYNC_USER_GUIDE.txt` - Signature instructions, private retention, PHP GD deployment requirement, and phase limits.
+- **Issues Encountered:**
+  - The existing global privileged-role authorization bypass also needed exclusion for owner-only signatures.
+  - Empty resource responses needed an explicit `data: null` representation.
+  - Cancelling a pending image preparation with a rejected replacement file needed to reset the preparation state.
+- **Resolution:**
+  - Added the signature-specific policy exception as part of the approved owner-only security requirement; document and other-resource regressions pass.
+  - Resource response handles no saved signature explicitly; valid preview responses never silently substitute missing/corrupt images.
+  - Reset preparation state and guard asynchronous image results using a generation counter.
+  - Replacement/removal retire records and retain private historical image evidence; failed saves roll back and report storage errors.
+  - Previews are included in authenticated Resource JSON as data URLs, avoiding public image paths and binary-only API routes.
+- **QA Checklist Result:** Pass for Phase 2 scope.
+  - 27 combined document/signature tests passed with 309 assertions; tests use in-memory SQLite and uniquely named disposable storage, not existing application data.
+  - Repository Pint passed; the full profile frontend and imports compiled in memory without generating production build files.
+  - Browser-only fixtures verified real canvas strokes, blank drawing prevention, explicit preview/save, PNG upload, SVG rejection, replacement/removal confirmation, successful query invalidation, field-level 422 errors with candidate retention, and stale-update blocking/reload.
+  - No save request occurred before explicit Save signature.
+  - Replacement/removal confirmation focus stayed inside the modal for 12 Tab presses.
+  - Container and signature previews fit 375/768/1280-pixel viewport widths.
+  - All new code is plain JavaScript/PHP; Form Requests, Resources, Services, policies, private storage, naming, state boundaries, loading, layout, cache tags, CSRF, credentials, and empty-state CTA checks passed.
+  - Existing profile API store registration/persistent layout and prior document authorization behavior are preserved.
+  - Full assistive-technology, all keyboard combinations, and real-account browser integration remain manual verification items; browser tests mounted production components with local mock APIs and did not write employee/signature data to the server.
+  - No Git commands, destructive database commands, production build, dependency additions, or new dev servers were used in Phase 2.
+- **Next Steps:** Phase 3 will release approved document versions to employees, notify recipients, require explicit consent/current-password confirmation per document, snapshot signature evidence, and track signing completion. Awaiting separate approval; Phase 2 does not sign or release documents.
+
+### Phase 3: Released document versions, employee signing, and completion tracking
+
+- **Timestamp:** 2026-11-08, completion after 18:44 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, Frontend, UI/UX, QA
+- **Files Modified/Created:**
+  - `../database/migrations/2026_11_08_000003_create_company_document_releases_tables.php` - Reversible releases/recipients/evidence schema; applied as batch 7.
+  - `../app/Models/CompanyDocumentRelease.php`, `../app/Models/CompanyDocumentRecipient.php`, `../app/Models/CompanyDocument.php` - Frozen version references, recipient/signing records, encrypted signature snapshots, and released lifecycle status.
+  - `../app/Policies/CompanyDocumentReleasePolicy.php`, `../app/Policies/CompanyDocumentPolicy.php`, `../app/Providers/AuthServiceProvider.php` - Admin release/tracking and recipient-only signing without global privileged-role bypass.
+  - `../app/Http/Requests/ReleaseCompanyDocumentRequest.php`, `../app/Http/Requests/SignCompanyDocumentRequest.php` - Generated Form Requests for confirmation, consent, password, version hash, and signature UUID validation.
+  - `../app/Services/CompanyDocumentReleaseService.php`, `../app/Services/CompanyDocumentService.php` - Atomic release/notifications, bounded recipient batching, signature evidence, password recheck under the user lock, duplicate/stale protection, and released-document revisions.
+  - `../app/Http/Controllers/Api/CompanyDocumentReleaseController.php`, `../app/Http/Resources/CompanyDocumentReleaseResource.php`, `../app/Http/Resources/CompanyDocumentRecipientResource.php` - Recipient-scoped inbox/details/signing and admin pagination/counts without exposing other users' signature images.
+  - `../app/Notifications/CompanyDocumentReleasedNotification.php` - Database notification with a released-document deep link.
+  - `../routes/api.php`, `../routes/web.php` - Release/inbox/detail/tracking/signing routes and a five-attempts-per-minute signing throttle.
+  - `../resources/js/features/company-documents/companyDocumentsApi.js` - Release/inbox/signing/tracking endpoints and tags; API base changed to `/api` with explicit resource prefixes to preserve original endpoint paths.
+  - `../resources/js/features/company-documents/DocumentWorkflow.jsx`, `../resources/js/features/company-documents/CompanyDocumentDialog.jsx`, `../resources/js/features/company-documents/DocumentReleaseTracking.jsx` - Explicit admin release and per-release completion/recipient tracking.
+  - `../resources/js/features/company-documents/ReleasedDocumentDialog.jsx` - Version-specific consent/password confirmation, signature snapshot selection, error/reload handling, and signed-copy view.
+  - `../resources/js/pages/company-documents/page.jsx`, `../resources/js/pages/company-documents/_sections/ReleasedDocumentsSection.jsx` - Persistent-layout employee inbox with signing filters and reactive Inertia notification deep links.
+  - `../resources/js/components/ui/CompanyDocumentList.jsx`, `../resources/js/components/ui/CompanyDocumentPreview.jsx` - Released lifecycle badges and signature/evidence print preview.
+  - `../resources/js/components/layout/Sidebar.jsx`, `../resources/js/components/layout/NotificationPanel.jsx` - Employee inbox navigation and document notification links.
+  - `../tests/Feature/CompanyDocumentReleasesTest.php` - Release, recipient scope, consent/password, throttling, duplicate/stale protection, encryption, corruption, revision, and notification rollback tests.
+  - `../TIMESYNC_USER_GUIDE.txt` - Complete release/signing/tracking workflow and application-key backup requirement.
+- **Issues Encountered:**
+  - Release APIs use a different resource prefix from document authoring; naive relative URLs would be joined to the old API base.
+  - Live profile signature query updates could replace the displayed signature after consent without requiring renewed selection.
+  - Release notifications needed to open the newly selected version even when already on the employee inbox page.
+- **Resolution:**
+  - Used the shared `/api` base and explicit resource prefixes; browser fixtures verified both authoring-release and recipient-signing paths.
+  - Snapshot the selected signature when opening confirmation. Server validates its UUID against the current signature under the user lock; changed selections return 409 and require reload/reconfirmation.
+  - React to Inertia page URL changes for release deep links.
+  - Release version hashes are checked before release, display, and signing. Revisions create new version rows and leave prior release references untouched.
+  - Signature evidence images are encrypted in recipient rows, separate from editable profile state. Failed notification delivery rolls back release/recipient records; no success-shaped fallback.
+- **QA Checklist Result:** Pass for Phase 3 scope.
+  - 38 combined release/document/signature tests passed with 504 assertions, using isolated in-memory SQLite and uniquely scoped fake storage.
+  - PHP Pint passed; all affected employee/admin/task/profile/notification entry points compiled to nine in-memory outputs without writing production assets.
+  - Browser-only fixtures verified explicit release confirmation, unchanged endpoint paths, 1/3 signed and 2 pending counts, recipient-table loading, consent/password gating, inline wrong-password errors, cleared password input, successful signing, and signature/evidence print preview.
+  - A dedicated browser regression updated the live profile signature during confirmation; the submitted UUID remained the originally selected signature and the conflict blocked further signing.
+  - Released/signed dialogs fit 375/768/1280-pixel widths. Tab focus stayed within the modal for 24 presses.
+  - Lifecycle and signing-completion status remain separate. New users are not retroactively included; new revisions receive fresh recipient snapshots and signatures.
+  - Policies deny managers/other recipients access to other users' signing evidence and deny non-recipient admins signing rights. Admins may track counts/recipient metadata without retrieving another user's signature image.
+  - Form Requests, Resources, Services, reversible migration, naming, cache tags, persistent layouts, UI state boundaries, loading, confirmation, inline errors, empty CTAs, UUID paths, CSRF, and credential checks passed.
+  - Existing unrelated routes/authorization behavior were preserved. No Git commands, database resets, production build, new dependencies, or new dev servers were used.
+  - Browser checks used production components with browser-local API fixtures; no real employees were notified or signed during QA. Real-account end-to-end browsing, full assistive-technology coverage, and OS Print/Save-as-PDF dialog verification remain manual checks.
+- **Next Steps:** Approved three-phase scope is implemented. Admins can author/review/approve/release; recipients can explicitly sign with profile e-signatures and password confirmation. No additional phase is started. This remains image-based electronic signing, not certificate-backed digital signing.
+
+### Phase 4: Targeted document releases and HTML email invitations
+
+- **Timestamp:** 2026-11-08 19:18:47 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, Frontend, UI/UX, QA
+- **Files Modified/Created:**
+  - `../app/Http/Requests/ReleaseCompanyDocumentRequest.php` - Validate all/selected audiences, non-empty selected recipient lists, uniqueness, and existing user IDs. Omitted audience retains the existing all-user API behavior.
+  - `../app/Services/CompanyDocumentReleaseService.php` - Snapshot only the intended audience, record the audience in workflow history, and atomically persist in-app notifications plus durable email jobs.
+  - `../app/Notifications/CompanyDocumentReleasedMailNotification.php` - Separate mail-only queued notification with frozen version metadata, three attempts, 60/300-second backoff, and terminal failure logging.
+  - `../resources/views/emails/company-document-released.blade.php` - Escaped, branded HTML invitation with an authenticated document/signing link. No signature image, password fields, document body, or other recipients' addresses.
+  - `../resources/js/features/company-documents/DocumentWorkflow.jsx` - Preserve all-user release, add selected-user release, display selected counts, map recipient errors inline, and distinguish queued emails from delivered in-app notifications.
+  - `../resources/js/features/company-documents/DocumentAssignments.jsx` - Reuse the paginated assignee picker with multiple selection and selected-name preservation. Add empty-result reset and controlled search text.
+  - `../tests/Feature/CompanyDocumentReleasesTest.php` - Selected access/signing, validation, actual queued HTML delivery through array transport, queue failure rollback, retry/failure reporting, template escaping, and transactional queue configuration tests.
+  - `../TIMESYNC_USER_GUIDE.txt` - Audience selection, frozen recipients, notification channels, queue worker requirements, failure/retry behavior, and mail deployment guidance.
+- **Issues Encountered:**
+  - Sending mail synchronously inside the release transaction could send an invitation for a subsequently rolled-back release.
+  - Deferring job insertion until after commit would separate enqueue failure from release success.
+  - Reusing a paginated picker required keeping selected users visible across pages/searches.
+  - Empty-result reset initially cleared the query but not the visible search input.
+  - Initial inline PHP readiness probe failed because of PowerShell quoting; initial Pint check requested formatting.
+- **Resolution:**
+  - Email notifications explicitly use the existing database queue and insert jobs inside the release transaction. Enforce the same application database connection; committed jobs are later processed by a worker, never by the release request.
+  - Database notifications remain synchronous. Queue persistence failure rolls back release, recipients, and database notifications; provider failures propagate to the worker and retry without undoing the committed release.
+  - Retain selected ID/name pairs when lookup pages change; reuse the existing authorized, paginated Resource-backed user lookup.
+  - Control search input text so reset clears both displayed text and the query. Browser regression passed on the updated module.
+  - Used a piped PHP script for a non-secret readiness probe and applied existing Pint formatting; final checks passed.
+- **QA Checklist Result:** All scoped implementation checks passed; full checklist reported in chat.
+  - 45 related tests passed with 640 assertions using isolated SQLite and scoped fake storage.
+  - Tests process database queue jobs into the array mail transport, verifying rendered HTML, one intended recipient per message, version/title, authenticated release URL, and absence of signature images/password inputs.
+  - Targeted release includes only selected recipients, notifies/emails only them, excludes other employees from inbox/details/signing, and preserves admin tracking without granting non-recipient signing rights.
+  - Empty, duplicate, invalid, missing, and audience-incompatible recipient selections fail validation without creating release/jobs.
+  - Queue persistence failure rolls back release, recipient records, and in-app notifications. Terminal provider failure is explicit and logged; retry configuration verified.
+  - Existing all-user behavior, immutable revisions, consent/password checks, optimistic locking, signature evidence, policy isolation, and Resource responses remain covered.
+  - Pint passed. Admin page/workflow/assignment surfaces compiled into five in-memory outputs without writing production assets.
+  - Browser-local fixtures exercised empty-selection gating, selected names retained across two pages, exact selected/all request bodies, inline 422 recipient errors, success feedback, loading/error/retry states, empty search reset, cancellation without release, and Escape.
+  - Modal bounds fit 375/768/1280-pixel viewports; 20 Tab presses stayed within the modal. Broader assistive-technology verification remains manual.
+  - Browser fixtures were removed by restoring the task tab to login. No real documents were released or employees emailed during QA.
+  - No Git commands, destructive database resets, production build, new dependencies, migration application, or new server/worker processes were run.
+- **Implementation Notes:**
+  - Existing RTK release mutation already forwards additional payload fields and invalidates the relevant tags, so no API slice/store changes were necessary.
+  - Existing database notification, policy, routes, release/recipient schema, tracking, inbox, and signing flow were reused rather than duplicated.
+  - Durable email jobs deliberately use the database queue even if the application's general queue default is synchronous; this keeps release and job persistence atomic.
+- **Next Steps:** Phase 4 implementation is complete. Local SMTP is configured, the transactional database queue is available, and the jobs table exists. No Laravel queue worker was running at verification time: start/supervise the database queue worker described in the guide before expecting actual email delivery. Live provider delivery and a real-account browser walkthrough were not performed. No additional implementation phase is started.

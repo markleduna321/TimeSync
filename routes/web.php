@@ -14,6 +14,10 @@ Route::get('/dashboard', function () {
 })->middleware(['auth', 'password.changed'])->name('dashboard');
 
 Route::middleware(['auth', 'password.changed'])->group(function () {
+    Route::get('/admin/company-documents', fn () => Inertia::render('admin/company-documents/page'))
+        ->middleware('can:viewAny,App\Models\CompanyDocument')->name('admin.company-documents');
+    Route::get('/document-tasks', fn () => Inertia::render('document-tasks/page'))->name('document-tasks');
+    Route::get('/company-documents', fn () => Inertia::render('company-documents/page'))->name('company-documents');
     Route::get('/admin/users',         fn () => Inertia::render('admin/users/page'))->name('admin.users');
     Route::get('/admin/compensation',  fn () => Inertia::render('admin/compensation/page'))->name('admin.compensation');
     Route::get('/admin/organization',  fn () => Inertia::render('admin/organization/page'))->name('admin.organization');

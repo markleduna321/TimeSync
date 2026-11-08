@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from '@inertiajs/react';
 import {
     Bell,
     ClipboardList,
@@ -18,6 +19,7 @@ import {
 
 /* ── Type → icon / colour config ──────────────────────────── */
 const TYPE_CONFIG = {
+    company_document_released: { Icon: FileText, bg: 'bg-indigo-100', text: 'text-indigo-600' },
     correction_filed:   { Icon: ClipboardList, bg: 'bg-indigo-100', text: 'text-indigo-600' },
     correction_reviewed:{ Icon: CheckCircle,   bg: 'bg-green-100',  text: 'text-green-600'  },
     ot_filed:           { Icon: Timer,         bg: 'bg-amber-100',  text: 'text-amber-600'  },
@@ -47,8 +49,17 @@ function relativeTime(iso) {
 }
 
 /* ── Single notification row ──────────────────────────────── */
-function NotifRow({ notif, onMarkRead }) {
+function NotifRow({ notif, onMarkRead, onClose }) {
     const { Icon, bg, text } = resolveConfig(notif);
+    if (notif.type === 'company_document_released' && /^[0-9a-f-]{36}$/i.test(notif.data?.release_uuid || '')) {
+        return (
+            <Link href={`/company-documents?release=${notif.data.release_uuid}`} onClick={onClose}
+                className="flex items-start gap-3 px-4 py-3 text-sm text-indigo-700 hover:bg-indigo-50 focus:ring-2 focus:ring-indigo-500">
+                <Icon size={18} className="shrink-0" />
+                <span>{notif.message}<span className="mt-1 block text-xs text-slate-500">Open document · {relativeTime(notif.created_at)}</span></span>
+            </Link>
+        );
+    }
 
     return (
         <button
@@ -138,6 +149,7 @@ export default function NotificationPanel({ onClose }) {
                                 key={notif.id}
                                 notif={notif}
                                 onMarkRead={markRead}
+                                onClose={onClose}
                             />
                         ))}
                     </div>

@@ -48,6 +48,8 @@ const NAV_SECTIONS = [
         label: 'Overview',
         items: [
             { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+            { label: 'Document Tasks', href: '/document-tasks', icon: CheckSquare },
+            { label: 'Company Documents', href: '/company-documents', icon: FileText },
         ],
     },
     {
@@ -120,6 +122,12 @@ const NAV_SECTIONS = [
                 label: '201 Documents',
                 href: '/admin/documents',
                 icon: FolderArchive,
+                roles: ['super_admin', 'admin'],
+            },
+            {
+                label: 'Company Documents',
+                href: '/admin/company-documents',
+                icon: FileText,
                 roles: ['super_admin', 'admin'],
             },
         ],
