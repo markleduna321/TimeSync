@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\Payslip;
 use App\Models\PayslipLine;
@@ -33,6 +32,8 @@ use Carbon\CarbonPeriod;
  */
 class PayslipComputationService
 {
+    public function __construct(private HolidayService $holidayService) {}
+
     private const SSS_TABLE = [
         [1000,   1249.99,   45.00,   0],
         [1250,   2249.99,   90.00,   0],
@@ -403,8 +404,9 @@ class PayslipComputationService
             return $primary;
         });
 
-        $holidays = Holiday::whereBetween('date', [$periodStart->toDateString(), $periodEnd->toDateString()])
-            ->get()->keyBy(fn($h) => $toDateStr($h->date));
+        // Only the holidays on this employee's calendar(s): local, their
+        // international country, both, or none. Keyed by Y-m-d, one per date.
+        $holidays = $this->holidayService->forUser($employee, $periodStart, $periodEnd);
 
         // Build a map of date => days_value for approved paid-leave days in this period.
         // A full-day leave counts as 1.0; a half-day leave counts as 0.5.

@@ -14,6 +14,13 @@ class HolidayResource extends JsonResource
             'date'        => $this->date->toDateString(),
             'name'        => $this->name,
             'type'        => $this->type,
+            'scope'       => $this->holiday_country_id ? 'international' : 'local',
+            'holiday_country_id' => $this->holiday_country_id,
+            'country'     => $this->whenLoaded('country', fn () => $this->country ? [
+                'id'   => $this->country->id,
+                'code' => $this->country->code,
+                'name' => $this->country->name,
+            ] : null),
             'description' => $this->description,
             'created_at'  => $this->created_at?->toISOString(),
         ];

@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AttendanceDayResource;
 use App\Models\AttendanceCorrection;
-use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\Schedule;
 use App\Models\ScheduleOverride;
 use App\Models\TimeLog;
 use App\Models\TrainingEntry;
 use App\Models\User;
+use App\Services\HolidayService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -24,7 +24,7 @@ class AttendanceController extends Controller
      *
      * GET /api/attendance?month=YYYY-MM&user_id=X
      */
-    public function calendar(Request $request): AnonymousResourceCollection
+    public function calendar(Request $request, HolidayService $holidayService): AnonymousResourceCollection
     {
         $targetId = (int) $request->query('user_id', auth()->id());
         $target   = User::with(['schedule', 'breakConfig'])->findOrFail($targetId);
@@ -89,10 +89,8 @@ class AttendanceController extends Controller
                 ])->all(),
             ])->values()->all());
 
-        // Holidays declared for this month
-        $holidayMap = Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->get()
-            ->keyBy(fn ($h) => $toDateStr($h->date));
+        // Holidays on the viewed user's calendar(s) for this month — the same set payroll uses.
+        $holidayMap = $holidayService->forUser($target, $start, $end);
 
         // Load leave applications covering any day in this month.
         $leaveApplications = LeaveApplication::with('leaveType')
@@ -287,9 +285,11 @@ class AttendanceController extends Controller
                 'removed_overtime'     => $removedOt   ?: null,
                 'leave'                => $leave,
                 'holiday'              => $holiday ? [
-                    'id'   => $holiday->id,
-                    'name' => $holiday->name,
-                    'type' => $holiday->type,
+                    'id'      => $holiday->id,
+                    'name'    => $holiday->name,
+                    'type'    => $holiday->type,
+                    'scope'   => $holiday->holiday_country_id ? 'international' : 'local',
+                    'country' => $holiday->country?->name,
                 ] : null,
                 'shift_override'       => $override ? [
                     'shift_start'         => $override->shift_start ? substr($override->shift_start, 0, 5) : null,

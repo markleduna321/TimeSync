@@ -20,13 +20,17 @@ class HolidayAddedNotification extends Notification
     public function toDatabase(object $notifiable): array
     {
         $typeLabel = $this->holiday->type === 'regular' ? 'Regular' : 'Special';
+        $country   = $this->holiday->country?->name;
+        $suffix    = $country ? " ({$country})" : '';
 
         return [
             'type'         => 'holiday_added',
             'holiday_id'   => $this->holiday->id,
             'holiday_name' => $this->holiday->name,
             'date'         => $this->holiday->date->format('Y-m-d'),
-            'message'      => "{$typeLabel} holiday \"{$this->holiday->name}\" added on {$this->holiday->date->format('M d, Y')}.",
+            'scope'        => $country ? 'international' : 'local',
+            'country'      => $country,
+            'message'      => "{$typeLabel} holiday \"{$this->holiday->name}\"{$suffix} added on {$this->holiday->date->format('M d, Y')}.",
         ];
     }
 }

@@ -7,9 +7,9 @@ use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Mail\WelcomeEmail;
-use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\User;
+use App\Services\HolidayService;
 use App\Services\UserStatusService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Mail;
 
 class AdminUserController extends Controller
 {
+    public function __construct(private HolidayService $holidayService) {}
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', User::class);
@@ -95,8 +97,8 @@ class AdminUserController extends Controller
             ->get()
             ->keyBy('user_id');
 
-        // 4) Today's holiday (single global row)
-        $holiday = Holiday::where('date', $todayStr)->first();
+        // 4) Today's holiday per user — each follows their own calendar(s) (one query)
+        $holidays = $this->holidayService->onDateForUsers($users, $todayStr);
 
         foreach ($users as $user) {
             $user->setRelation('todayTimeLog', $logs->get($user->id));
@@ -109,7 +111,7 @@ class AdminUserController extends Controller
                     $user->schedule,
                     $breakConfigs->get($user->id),
                     $leaves->get($user->id),
-                    $holiday,
+                    $holidays->get($user->id),
                     $now
                 )
             );

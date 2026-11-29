@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\ReviewLeaveApplicationRequest;
 use App\Http\Requests\StoreLeaveApplicationRequest;
 use App\Http\Resources\LeaveApplicationResource;
-use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\LeaveCredit;
 use App\Models\LeaveCreditTransaction;
@@ -15,6 +14,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Notifications\LeaveFiledNotification;
 use App\Notifications\LeaveReviewedNotification;
+use App\Services\HolidayService;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\JsonResponse;
@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\Notification;
 
 class LeaveApplicationController extends Controller
 {
+    public function __construct(private HolidayService $holidayService) {}
+
     /**
      * GET /api/leave/applications
      * List with tiered visibility (mirrors AttendanceCorrectionController scoping).
@@ -278,7 +280,7 @@ class LeaveApplicationController extends Controller
     /**
      * Count working days between two dates, excluding:
      * - days NOT in the user's schedule work_days
-     * - holidays in the Holiday table
+     * - holidays on the filer's own calendar(s) — local, international, or both
      */
     private function computeWorkingDays(User $filer, Carbon $start, Carbon $end): float
     {
@@ -288,11 +290,8 @@ class LeaveApplicationController extends Controller
         // Normalize to Carbon format (e.g. 'monday')
         $normalizedWorkDays = array_map('strtolower', $workDays);
 
-        // Load holidays in the range
-        $holidayDates = Holiday::whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->pluck('date')
-            ->map(fn ($d) => Carbon::parse($d)->toDateString())
-            ->toArray();
+        // Holidays that apply to this filer in the range (same set payroll uses)
+        $holidayDates = $this->holidayService->forUser($filer, $start, $end)->keys()->all();
 
         $count = 0;
         $period = CarbonPeriod::create($start, $end);

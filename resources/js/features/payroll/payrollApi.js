@@ -4,7 +4,7 @@ import { baseQueryWithCsrf } from '@/features/csrfBaseQuery';
 export const payrollApi = createApi({
     reducerPath: 'payrollApi',
     baseQuery: baseQueryWithCsrf('/api'),
-    tagTypes: ['Holiday', 'DeductionType', 'UserDeduction', 'Payslip', 'AllowanceType', 'UserAllowance', 'UserGovDeduction', 'UserPaySetting'],
+    tagTypes: ['Holiday', 'HolidayCountry', 'UserHolidaySetting', 'DeductionType', 'UserDeduction', 'Payslip', 'AllowanceType', 'UserAllowance', 'UserGovDeduction', 'UserPaySetting'],
     endpoints: (builder) => ({
 
         /* ── Holidays ──────────────────────────────────────────────── */
@@ -20,15 +20,43 @@ export const payrollApi = createApi({
         }),
         createHoliday: builder.mutation({
             query: (body) => ({ url: '/holidays', method: 'POST', body }),
-            invalidatesTags: [{ type: 'Holiday', id: 'LIST' }],
+            invalidatesTags: [{ type: 'Holiday', id: 'LIST' }, { type: 'HolidayCountry', id: 'LIST' }],
         }),
         updateHoliday: builder.mutation({
             query: ({ id, ...body }) => ({ url: `/holidays/${id}`, method: 'PATCH', body }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: 'Holiday', id }, { type: 'Holiday', id: 'LIST' }],
+            invalidatesTags: (_r, _e, { id }) => [
+                { type: 'Holiday', id },
+                { type: 'Holiday', id: 'LIST' },
+                { type: 'HolidayCountry', id: 'LIST' },
+            ],
         }),
         deleteHoliday: builder.mutation({
             query: (id) => ({ url: `/holidays/${id}`, method: 'DELETE' }),
-            invalidatesTags: [{ type: 'Holiday', id: 'LIST' }],
+            invalidatesTags: [{ type: 'Holiday', id: 'LIST' }, { type: 'HolidayCountry', id: 'LIST' }],
+        }),
+
+        /* ── Holiday Countries (source for international holidays) ─── */
+        getHolidayCountries: builder.query({
+            query: () => '/holiday-countries',
+            providesTags: (result) =>
+                result?.data
+                    ? [
+                        ...result.data.map(({ id }) => ({ type: 'HolidayCountry', id })),
+                        { type: 'HolidayCountry', id: 'LIST' },
+                    ]
+                    : [{ type: 'HolidayCountry', id: 'LIST' }],
+        }),
+        createHolidayCountry: builder.mutation({
+            query: (body) => ({ url: '/holiday-countries', method: 'POST', body }),
+            invalidatesTags: [{ type: 'HolidayCountry', id: 'LIST' }],
+        }),
+        updateHolidayCountry: builder.mutation({
+            query: ({ code, ...body }) => ({ url: `/holiday-countries/${code}`, method: 'PATCH', body }),
+            invalidatesTags: [{ type: 'HolidayCountry', id: 'LIST' }, { type: 'Holiday', id: 'LIST' }],
+        }),
+        deleteHolidayCountry: builder.mutation({
+            query: (code) => ({ url: `/holiday-countries/${code}`, method: 'DELETE' }),
+            invalidatesTags: [{ type: 'HolidayCountry', id: 'LIST' }, { type: 'Holiday', id: 'LIST' }],
         }),
 
         /* ── Deduction Types ───────────────────────────────────────── */
@@ -169,6 +197,19 @@ export const payrollApi = createApi({
             query: ({ userId, code, ...body }) => ({ url: `/users/${userId}/pay-settings/${code}`, method: 'PATCH', body }),
             invalidatesTags: (_r, _e, { userId }) => [{ type: 'UserPaySetting', id: `user-${userId}` }],
         }),
+
+        /* ── Holiday Calendar per user (local / international + country) ── */
+        getUserHolidaySettings: builder.query({
+            query: (userId) => `/users/${userId}/holiday-settings`,
+            providesTags: (_r, _e, userId) => [{ type: 'UserHolidaySetting', id: `user-${userId}` }],
+        }),
+        updateUserHolidaySettings: builder.mutation({
+            query: ({ userId, ...body }) => ({ url: `/users/${userId}/holiday-settings`, method: 'PUT', body }),
+            invalidatesTags: (_r, _e, { userId }) => [
+                { type: 'UserHolidaySetting', id: `user-${userId}` },
+                { type: 'HolidayCountry', id: 'LIST' },
+            ],
+        }),
     }),
 });
 
@@ -177,6 +218,12 @@ export const {
     useCreateHolidayMutation,
     useUpdateHolidayMutation,
     useDeleteHolidayMutation,
+    useGetHolidayCountriesQuery,
+    useCreateHolidayCountryMutation,
+    useUpdateHolidayCountryMutation,
+    useDeleteHolidayCountryMutation,
+    useGetUserHolidaySettingsQuery,
+    useUpdateUserHolidaySettingsMutation,
     useGetDeductionTypesQuery,
     useCreateDeductionTypeMutation,
     useUpdateDeductionTypeMutation,

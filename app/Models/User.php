@@ -134,6 +134,12 @@ class User extends Authenticatable
         return $this->hasMany(UserDocument::class)->orderByDesc('created_at');
     }
 
+    /** Country whose international holidays apply to this user (null when not opted in). */
+    public function holidayCountry(): BelongsTo
+    {
+        return $this->belongsTo(HolidayCountry::class, 'holiday_country_id');
+    }
+
     /* ── Role helpers ──────────────────────────────────── */
 
     public function hasRole(string $slug): bool
@@ -160,6 +166,8 @@ class User extends Authenticatable
             'password'             => 'hashed',
             'monthly_salary'       => 'decimal:2',
             'must_change_password' => 'boolean',
+            'holiday_local_enabled'         => 'boolean',
+            'holiday_international_enabled' => 'boolean',
         ];
     }
 }

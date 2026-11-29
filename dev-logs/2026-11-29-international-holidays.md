@@ -1,0 +1,128 @@
+### Phase 1: International holidays — data model and admin APIs
+
+- **Timestamp:** 2026-11-29 11:22 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, QA
+- **Files Modified/Created:**
+  - `../database/migrations/2026_11_29_000001_create_holiday_countries_table.php` — Country list (`name`, unique `code`) that feeds the international-holiday dropdowns.
+  - `../database/migrations/2026_11_29_000002_add_country_to_holidays_table.php` — Nullable `holiday_country_id` FK (NULL = local); replaces the unique `date` index with a `(date, holiday_country_id)` index. `down()` removes international rows and restores the unique index.
+  - `../database/migrations/2026_11_29_000003_add_holiday_settings_to_users_table.php` — `holiday_local_enabled` (default true), `holiday_international_enabled` (default false), nullable `holiday_country_id` FK. Defaults make existing and future users local-only without a backfill.
+  - `../app/Models/HolidayCountry.php` — New model with `holidays()` and `users()` relations.
+  - `../app/Models/Holiday.php` — `holiday_country_id` fillable, `country()` relation, `existsOnDate()` per-calendar duplicate check.
+  - `../app/Models/User.php` — Boolean casts and `holidayCountry()` relation. The new columns are intentionally not in `$fillable`.
+  - `../app/Http/Controllers/Api/HolidayCountryController.php` — `index`, `store`, `update`, `destroy` with an in-use guard (422).
+  - `../app/Http/Requests/StoreHolidayCountryRequest.php`, `../app/Http/Requests/UpdateHolidayCountryRequest.php` — Validation; code is upper-cased, 2–3 letters, and immutable after creation.
+  - `../app/Http/Resources/HolidayCountryResource.php` — `id`, `code`, `name`, usage counts.
+  - `../app/Policies/HolidayCountryPolicy.php` — Any signed-in user reads; `super_admin`/`admin` write.
+  - `../app/Http/Controllers/Api/HolidayController.php` — `scope` and `country` filters on `index`; eager-loads the country.
+  - `../app/Http/Requests/StoreHolidayRequest.php`, `../app/Http/Requests/UpdateHolidayRequest.php` — Accept `holiday_country_id`; a date is unique per calendar (local, or one country) instead of globally.
+  - `../app/Http/Resources/HolidayResource.php` — Adds `scope`, `holiday_country_id`, `country {id, code, name}`.
+  - `../app/Http/Controllers/Api/UserHolidaySettingController.php` — `show` and `update` for a user's holiday-calendar settings.
+  - `../app/Http/Requests/UpdateUserHolidaySettingRequest.php`, `../app/Http/Resources/UserHolidaySettingResource.php` — Validation (country required when international is on) and JSON shape.
+  - `../app/Policies/UserPolicy.php` — New `manageHolidaySettings` ability (admin-only).
+  - `../app/Providers/AuthServiceProvider.php` — Registers `HolidayCountryPolicy`; exempts `HolidayCountry` and the `manageHolidaySettings` ability from the global privileged-role bypass.
+  - `../routes/api.php` — `GET|POST /holiday-countries`, `PATCH|DELETE /holiday-countries/{holidayCountry:code}`, `GET|PUT /users/{user}/holiday-settings`.
+  - `../tests/Feature/HolidayCountriesTest.php` — Isolated in-memory tests for the APIs, authorization, defaults, and migration rollback.
+- **Issues Encountered:**
+  - The global `Gate::before` bypass lets managers pass every policy, so the planned "admin-only writes" for countries would not have held.
+  - The planned `authorize('update', $user)` for holiday settings (copied from pay settings) also passes when a user targets themselves, which would let an employee change their own payroll-affecting holiday calendar.
+  - SQLite stores the cast `date` with a time part, so a plain `unique` rule on `date` would not detect duplicates under test.
+  - `phpunit.xml` leaves the SQLite override commented out and several pre-existing tests use `RefreshDatabase`, so the full suite would reset the development MySQL database.
+  - MySQL was not running locally, so the migrations could not be dry-run against the development database.
+- **Resolution:**
+  - Exempted `HolidayCountry` from the bypass (same mechanism already used for company documents); a test confirms managers get 403 on writes.
+  - Replaced the planned `update` check with a dedicated admin-only `manageHolidaySettings` ability, also exempt from the bypass; tests confirm employees (including on themselves) and managers get 403. This is stricter than the approved plan and was reported to the user. The pre-existing pay-settings endpoint was not changed.
+  - Used a `whereDate` closure rule via `Holiday::existsOnDate()`, which behaves the same on MySQL and SQLite.
+  - Ran only the suites that configure their own in-memory SQLite database; the full suite was not run.
+  - Compiled the migrations' `up`/`down` statements for the MySQL grammar in pretend mode (nothing executed) and reviewed the SQL, including the `holidays_date_unique` index name. The migrations have not been applied.
+- **QA Checklist Result:** Pass for Phase 1 scope (backend only; frontend and UI/UX items are not applicable until Phase 3).
+  - JavaScript purity: no JavaScript changed.
+  - `web.php` untouched; `api.php` additions return JSON only.
+  - Form Request for every new write endpoint; Policy for the new resource; Eloquent Resource for every JSON body; all three migrations reversible (rollback covered by a test).
+  - No Service class needed yet (plain CRUD); the per-user resolver service is Phase 2.
+  - Naming and file placement follow Sections 2 and 8.
+  - Security: `auth:sanctum` on all new routes; country routes use `code` rather than the primary key; `/users/{user}/holiday-settings` follows the existing `/users/{user}/...` convention (users have no UUID or slug).
+  - No guarded terminal commands were run (no migrate, seed, build, or git).
+  - 50 tests passed with 743 assertions across `HolidayCountriesTest`, `CompanyDocumentsTest`, `CompanyDocumentReleasesTest`, and `UserSignaturesTest`; new files pass Pint.
+- **Next Steps:**
+  - The user must apply the migrations (`php artisan migrate`) once MySQL is running. Until then the Holidays page will error because the holiday list now loads the country relation.
+  - Until Phase 2 lands, an international holiday created through the API would still be treated as a holiday for every user by payroll, attendance, leave, and live status. No UI can create one yet.
+  - Phase 2 (awaiting approval): `HolidayService` per-user resolver wired into payroll, attendance, leave day counting, live status, and holiday notifications, with tests.
+  - Phase 3: Holidays page, country modal, Pay Settings holiday block, and the user guide.
+
+### Phase 2: International holidays — per-user resolution in payroll, attendance, leave, status
+
+- **Timestamp:** 2026-11-29 11:34 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, QA
+- **Files Modified/Created:**
+  - `../app/Services/HolidayService.php` — Single per-user holiday resolver: `forUser()` (date range), `onDateForUsers()` (one query for a page of users), `usersObserving()` (notification recipients). Collision rule: one holiday per date, regular beats special, local wins a tie.
+  - `../app/Services/PayslipComputationService.php` — Injects `HolidayService`; the holiday lookup in `compute()` now returns only the employee's holidays. The day loop, cross-midnight split, OT multiplier, counters, and `HOLIDAY_PAY` toggle are unchanged.
+  - `../app/Http/Controllers/Api/AttendanceController.php` — Calendar resolves holidays for the viewed user; the `holiday` payload adds `scope` and `country`.
+  - `../app/Http/Controllers/Api/LeaveApplicationController.php` — Working-day count skips only the filer's holidays.
+  - `../app/Http/Controllers/Api/AdminUserController.php` — Live status resolves today's holiday per user.
+  - `../app/Http/Controllers/Api/HolidayController.php` — A new holiday notifies only the users observing it.
+  - `../app/Notifications/HolidayAddedNotification.php` — Adds `scope`, `country`, and the country name in the message.
+  - `../tests/Feature/HolidayResolutionTest.php` — Resolver matrix, payslip totals per calendar setting, attendance, live status, leave day count, and notification recipients.
+- **Issues Encountered:**
+  - Three pre-existing migrations use MySQL-only raw `ALTER` statements and cannot run on SQLite.
+  - The leave endpoint's follow-up lookup compares a date string exactly, which matches on MySQL but not on SQLite's stored datetime text.
+  - One test expectation was wrong: the local calendar has three holidays in the tested week, so the expected leave days were 2, not 3.
+  - A user model selected with partial columns would have silently resolved as "local only".
+- **Resolution:**
+  - The payroll test runs every migration in memory except those three; the columns they adjust are not used by the computation.
+  - The leave test asserts the stored `days_requested` rather than the response body.
+  - Corrected the expectation; the implementation was right.
+  - `HolidayService` reloads the three settings columns when they are missing from the model; covered by a test.
+- **QA Checklist Result:** Pass for Phase 2 scope (backend only; frontend and UI/UX items are not applicable until Phase 3).
+  - JavaScript purity: no JavaScript changed.
+  - `web.php` and `api.php` untouched; no new routes, Form Requests, Policies, Resources, or migrations were needed.
+  - Business logic lives in a Service class, not in controllers.
+  - Naming and file placement follow Sections 2 and 8.
+  - No raw arrays added to API responses; no guarded terminal commands run.
+  - 63 tests passed with 812 assertions across all suites that isolate themselves in memory. A local-only employee's full payslip result is asserted identical before and after international holidays exist.
+  - Not verified against MySQL: the server was not running. The full suite was not run because several pre-existing tests would reset the development database.
+- **Next Steps:**
+  - Migrations from Phase 1 still need to be applied by the user.
+  - Phase 3 (awaiting approval): RTK Query endpoints, Holidays page (Add International Country, filters, country column), holiday form country dropdown, Holiday Calendar block in the user Pay Settings tab, attendance calendar country label, and the user guide.
+
+### Phase 3: International holidays — UI
+
+- **Timestamp:** 2026-11-29 11:41 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Frontend, UI/UX, QA
+- **Files Modified/Created:**
+  - `../resources/js/features/payroll/payrollApi.js` — New `HolidayCountry` and `UserHolidaySetting` tags; country CRUD and per-user holiday-setting endpoints; holiday mutations now also refresh country usage counts.
+  - `../resources/js/pages/admin/holidays/page.jsx` — "Add International Country" button, All / Local / International filter with a country filter, Country column, delete toasts, horizontally scrollable table.
+  - `../resources/js/pages/admin/holidays/_sections/HolidayCountryModal.jsx` — Add, rename, and delete countries with inline errors, usage counts, an in-use explanation, and an empty state.
+  - `../resources/js/pages/admin/holidays/_sections/HolidayFormModal.jsx` — Local / International choice and a required country dropdown fed by the country list; success and failure toasts.
+  - `../resources/js/pages/admin/users/_sections/UserEditModal.jsx` — "Holiday Calendar" section in the Pay Settings tab: Local and International switches, country dropdown, both-off warning, collision note, explicit save.
+  - `../resources/js/pages/time/attendance/_sections/AttendanceCalendar.jsx` — Country name beside an international holiday.
+  - `../TIMESYNC_USER_GUIDE.txt` — Section 2.6 rewritten for local and international holidays; new section 3.7 "Setting the Holiday Calendar".
+- **Issues Encountered:**
+  - The API treats a holiday without a country as local, so an international holiday submitted without a country would have been saved as local.
+  - Pressing Escape while renaming a country would have closed the whole modal.
+  - Linking from the holiday form to the country modal would have stacked three modals (form, countries, delete confirm).
+  - A deleted country could have stayed selected in the page's country filter.
+  - The user guide draft pointed to section 3.6, which is "Adding User-Specific Allowances".
+- **Resolution:**
+  - The holiday form checks for a country before submitting and shows the error under the field.
+  - Escape in the rename input cancels the rename only.
+  - The form shows a hint to use "Add International Country" instead of opening a third modal.
+  - The filter is resolved against the live country list.
+  - Added section 3.7 and corrected the reference and the table of contents.
+- **QA Checklist Result:** Pass at code level; browser checks outstanding.
+  - JavaScript purity: plain JavaScript only.
+  - Backend integrity: no backend files changed in this phase.
+  - Every new mutation sets `invalidatesTags`; every new query sets `providesTags`; the API slice was already registered in `store/index.js`.
+  - 422 errors are shown under their fields (country name and code, rename, holiday date and country, user country).
+  - The one new internal link uses `<Link>`; the Holidays page keeps its persistent layout.
+  - No `components/ui` file was created or changed. `components/ui` was searched first; the touched screens already use inline Tailwind buttons and badges, so that local convention was kept.
+  - Loading states on every request; red confirmation on deletes; empty states with icon, heading, description, and CTA.
+  - Keyboard access, focus trapping in modals, and responsive layout at `sm`/`md`/`lg`: Code-level pass — requires browser verification.
+  - `credentials: 'include'` is set in the shared base query; no guarded terminal commands were run.
+  - The three changed entry points and everything they import compiled in memory with esbuild (no bundle written). The 11 backend tests for this feature still pass.
+  - Not verified: nothing was exercised in a browser, because MySQL was not running and the migrations are not applied. `page.jsx` already held the page markup before this change and was extended rather than split into a section.
+- **Next Steps:**
+  - User to start MySQL, run `php artisan migrate`, then check the Holidays page, the country modal, the Pay Settings tab, and the attendance calendar in a browser.
+  - Optional follow-ups reported to the user: the pre-existing Pay Settings endpoint lets a user toggle their own pay settings; managers can write holidays through the global policy bypass.

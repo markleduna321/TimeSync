@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Tabs, Spin, Switch, Skeleton } from 'antd';
+import { Link } from '@inertiajs/react';
+import { Modal, Tabs, Spin, Switch, Skeleton, Select, message } from 'antd';
 import {
     User, Shield, CalendarClock, Tag, Gift, Building2, AtSign,
     PlusCircle, Trash2, CheckCircle2, ShieldCheck, Timer, Wallet, History, Plus,
-    Pencil, X,
+    Pencil, X, Globe, MapPin,
 } from 'lucide-react';
 import { useUpdateUserMutation } from '@/features/users/usersApi';
 import { useGetRolesQuery } from '@/features/roles/rolesApi';
@@ -21,6 +22,9 @@ import {
     useUpdateUserGovDeductionMutation,
     useGetUserPaySettingsQuery,
     useUpdateUserPaySettingMutation,
+    useGetHolidayCountriesQuery,
+    useGetUserHolidaySettingsQuery,
+    useUpdateUserHolidaySettingsMutation,
 } from '@/features/payroll/payrollApi';
 import {
     useGetDepartmentsQuery,
@@ -1615,6 +1619,7 @@ function PaySettingsTab({ user }) {
     }
 
     return (
+        <div className="space-y-8">
         <TabSection title="Pay Settings">
             <p className="text-xs text-slate-500 mb-4">
                 Toggle each pay type to include or exclude it from this employee's payslips.
@@ -1639,6 +1644,204 @@ function PaySettingsTab({ user }) {
                     </div>
                 ))}
             </div>
+        </TabSection>
+        <HolidayCalendarSection user={user} />
+        </div>
+    );
+}
+
+/* ─── Holiday Calendar (inside Pay Settings) ────────────────────────────── */
+const DEFAULT_HOLIDAY_SETTINGS = {
+    holiday_local_enabled:         true,
+    holiday_international_enabled: false,
+    holiday_country_id:            null,
+};
+
+function HolidayCalendarSection({ user }) {
+    const [form, setForm]     = useState(DEFAULT_HOLIDAY_SETTINGS);
+    const [errors, setErrors] = useState({});
+
+    const { data, isLoading, isError, error, refetch } = useGetUserHolidaySettingsQuery(user?.id, { skip: !user?.id });
+    const { data: countryData, isLoading: loadingCountries } = useGetHolidayCountriesQuery();
+    const [saveSettings, { isLoading: saving }] = useUpdateUserHolidaySettingsMutation();
+
+    const saved     = data?.data;
+    const countries = countryData?.data ?? [];
+
+    useEffect(() => {
+        if (!saved) return;
+        setForm({
+            holiday_local_enabled:         saved.holiday_local_enabled,
+            holiday_international_enabled: saved.holiday_international_enabled,
+            holiday_country_id:            saved.holiday_country_id ?? null,
+        });
+        setErrors({});
+    }, [saved]);
+
+    const local         = form.holiday_local_enabled;
+    const international = form.holiday_international_enabled;
+    const countryId     = international ? form.holiday_country_id : null;
+
+    const isDirty = !!saved && (
+        local !== saved.holiday_local_enabled
+        || international !== saved.holiday_international_enabled
+        || countryId !== (saved.holiday_country_id ?? null)
+    );
+
+    function set(field, value) {
+        setForm((f) => ({ ...f, [field]: value }));
+        setErrors((e) => ({ ...e, [field]: undefined, holiday_country_id: undefined }));
+    }
+
+    async function handleSave(e) {
+        e.preventDefault();
+        setErrors({});
+
+        if (international && !countryId) {
+            setErrors({ holiday_country_id: ['Select a country to apply international holidays.'] });
+            return;
+        }
+
+        try {
+            await saveSettings({
+                userId:                        user.id,
+                holiday_local_enabled:         local,
+                holiday_international_enabled: international,
+                holiday_country_id:            countryId,
+            }).unwrap();
+            message.success('Holiday calendar updated.');
+        } catch (err) {
+            if (err?.status === 422) setErrors(err.data?.errors ?? {});
+            else message.error(err?.data?.message ?? 'Could not update the holiday calendar. Please try again.');
+        }
+    }
+
+    return (
+        <TabSection title="Holiday Calendar">
+            <p className="text-xs text-slate-500">
+                Choose which holidays this employee observes. This drives holiday pay, attendance, and
+                leave day counts. Changes take effect on the next generated payslip.
+            </p>
+
+            {isLoading ? (
+                <div className="flex items-center justify-center py-8">
+                    <Spin />
+                </div>
+            ) : isError ? (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                    {error?.status === 403 ? (
+                        "Only administrators can view or change an employee's holiday calendar."
+                    ) : (
+                        <>
+                            Could not load the holiday calendar.{' '}
+                            <button
+                                type="button"
+                                onClick={refetch}
+                                className="font-medium text-indigo-600 hover:underline focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
+                            >
+                                Try again
+                            </button>
+                        </>
+                    )}
+                </div>
+            ) : (
+                <form onSubmit={handleSave} className="space-y-3">
+                    <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 px-4 py-3 bg-white">
+                        <div>
+                            <p id="holiday-local-label" className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+                                <MapPin size={14} className="text-slate-400" /> Local holidays
+                            </p>
+                            <p className="text-xs text-slate-500">
+                                Holidays marked “Local” on the Holidays page.
+                            </p>
+                        </div>
+                        <Switch
+                            aria-labelledby="holiday-local-label"
+                            checked={local}
+                            disabled={saving}
+                            onChange={(checked) => set('holiday_local_enabled', checked)}
+                        />
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 px-4 py-3 bg-white">
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <p id="holiday-international-label" className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+                                    <Globe size={14} className="text-slate-400" /> International holidays
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                    Holidays of one selected country.
+                                </p>
+                            </div>
+                            <Switch
+                                aria-labelledby="holiday-international-label"
+                                checked={international}
+                                disabled={saving}
+                                onChange={(checked) => set('holiday_international_enabled', checked)}
+                            />
+                        </div>
+
+                        {international && (
+                            <div className="mt-3 border-t border-slate-100 pt-3">
+                                <label className="block text-sm font-medium text-slate-700" htmlFor="holiday-country-select">
+                                    Country <span className="text-rose-500">*</span>
+                                </label>
+                                <Select
+                                    id="holiday-country-select"
+                                    className="mt-1 w-full sm:max-w-xs"
+                                    placeholder="Select a country"
+                                    value={form.holiday_country_id ?? undefined}
+                                    onChange={(value) => set('holiday_country_id', value ?? null)}
+                                    options={countries.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))}
+                                    showSearch
+                                    optionFilterProp="label"
+                                    allowClear
+                                    loading={loadingCountries}
+                                    disabled={saving}
+                                    status={errors.holiday_country_id ? 'error' : undefined}
+                                    notFoundContent={loadingCountries ? 'Loading countries…' : 'No countries found'}
+                                />
+                                {errors.holiday_country_id && (
+                                    <p className="mt-1 text-xs text-rose-600">{errors.holiday_country_id[0]}</p>
+                                )}
+                                {!loadingCountries && countries.length === 0 && (
+                                    <p className="mt-1 text-xs text-amber-600">
+                                        No countries yet. Add one with “Add International Country” on the{' '}
+                                        <Link href="/admin/holidays" className="font-medium underline">
+                                            Holidays page
+                                        </Link>.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    {!local && !international && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-700">
+                            <span className="font-medium">No holidays apply.</span> Every holiday will be treated as an
+                            ordinary work day for this employee: absent if not worked, and no holiday pay.
+                        </p>
+                    )}
+                    {local && international && (
+                        <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                            If both calendars have a holiday on the same date, only one is paid: a Regular
+                            holiday takes priority over a Special one, and Local is used when they are the same type.
+                        </p>
+                    )}
+
+                    <div className="flex items-center justify-end gap-3 pt-1">
+                        {isDirty && <span className="text-xs text-amber-600">Unsaved changes</span>}
+                        <button
+                            type="submit"
+                            disabled={saving || !isDirty}
+                            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors disabled:opacity-60"
+                        >
+                            {saving && <Spin size="small" />}
+                            Save Holiday Calendar
+                        </button>
+                    </div>
+                </form>
+            )}
         </TabSection>
     );
 }

@@ -1,53 +1,91 @@
 import React, { useState, useEffect } from 'react';
-import { Modal, Spin } from 'antd';
+import { Modal, Radio, Select, Spin, message } from 'antd';
 import { Calendar } from 'lucide-react';
 import {
     useCreateHolidayMutation,
     useUpdateHolidayMutation,
+    useGetHolidayCountriesQuery,
 } from '@/features/payroll/payrollApi';
 
-const DEFAULT_FORM = { date: '', name: '', type: 'regular', description: '' };
+const DEFAULT_FORM = { date: '', name: '', type: 'regular', description: '', scope: 'local', holiday_country_id: null };
 
-export default function HolidayFormModal({ open, onClose, editingHoliday }) {
+export default function HolidayFormModal({
+    open,
+    onClose,
+    editingHoliday,
+    initialScope = 'local',
+    initialCountryId = null,
+}) {
     const [form, setForm]     = useState(DEFAULT_FORM);
     const [errors, setErrors] = useState({});
 
     const [createHoliday, { isLoading: creating }] = useCreateHolidayMutation();
     const [updateHoliday, { isLoading: updating }] = useUpdateHolidayMutation();
+    const { data: countryData, isLoading: loadingCountries } = useGetHolidayCountriesQuery(undefined, { skip: !open });
     const isLoading = creating || updating;
+
+    const countries       = countryData?.data ?? [];
+    const isInternational = form.scope === 'international';
 
     useEffect(() => {
         if (!open) return;
         if (editingHoliday) {
             setForm({
-                date:        editingHoliday.date        ?? '',
-                name:        editingHoliday.name        ?? '',
-                type:        editingHoliday.type        ?? 'regular',
-                description: editingHoliday.description ?? '',
+                date:               editingHoliday.date        ?? '',
+                name:               editingHoliday.name        ?? '',
+                type:               editingHoliday.type        ?? 'regular',
+                description:        editingHoliday.description ?? '',
+                scope:              editingHoliday.scope       ?? 'local',
+                holiday_country_id: editingHoliday.holiday_country_id ?? null,
             });
         } else {
-            setForm(DEFAULT_FORM);
+            // Start from whatever the page is currently filtered to.
+            setForm({ ...DEFAULT_FORM, scope: initialScope, holiday_country_id: initialCountryId });
         }
         setErrors({});
-    }, [open, editingHoliday]);
+    }, [open, editingHoliday, initialScope, initialCountryId]);
 
     function set(field, value) {
         setForm((f) => ({ ...f, [field]: value }));
         setErrors((e) => ({ ...e, [field]: undefined }));
     }
 
+    function setScope(scope) {
+        setForm((f) => ({ ...f, scope }));
+        // A date can be free in one calendar and taken in another.
+        setErrors((e) => ({ ...e, date: undefined, holiday_country_id: undefined }));
+    }
+
     async function handleSubmit(e) {
         e.preventDefault();
         setErrors({});
+
+        // The API treats a missing country as a local holiday, so this must be caught here.
+        if (isInternational && !form.holiday_country_id) {
+            setErrors({ holiday_country_id: ['Select the country this holiday belongs to.'] });
+            return;
+        }
+
+        const payload = {
+            date:               form.date,
+            name:               form.name,
+            type:               form.type,
+            description:        form.description,
+            holiday_country_id: isInternational ? form.holiday_country_id : null,
+        };
+
         try {
             if (editingHoliday) {
-                await updateHoliday({ id: editingHoliday.id, ...form }).unwrap();
+                await updateHoliday({ id: editingHoliday.id, ...payload }).unwrap();
+                message.success('Holiday updated.');
             } else {
-                await createHoliday(form).unwrap();
+                await createHoliday(payload).unwrap();
+                message.success('Holiday added.');
             }
             onClose();
         } catch (err) {
             if (err?.status === 422) setErrors(err.data?.errors ?? {});
+            else message.error(err?.data?.message ?? 'Could not save the holiday. Please try again.');
         }
     }
 
@@ -65,6 +103,61 @@ export default function HolidayFormModal({ open, onClose, editingHoliday }) {
             destroyOnHidden
         >
             <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+                {/* Calendar: local or a specific country */}
+                <div>
+                    <span className="block text-sm font-medium text-slate-700" id="h-scope-label">
+                        Applies to
+                    </span>
+                    <Radio.Group
+                        aria-labelledby="h-scope-label"
+                        className="mt-1"
+                        value={form.scope}
+                        onChange={(e) => setScope(e.target.value)}
+                        disabled={isLoading}
+                        options={[
+                            { value: 'local', label: 'Local holiday' },
+                            { value: 'international', label: 'International holiday' },
+                        ]}
+                    />
+                    <p className="mt-1 text-sm text-slate-500">
+                        {isInternational
+                            ? 'Only employees assigned to the selected country observe this holiday.'
+                            : 'Employees on the local holiday calendar observe this holiday.'}
+                    </p>
+                </div>
+
+                {isInternational && (
+                    <div>
+                        <label className="block text-sm font-medium text-slate-700" htmlFor="h-country">
+                            Country <span className="text-rose-500">*</span>
+                        </label>
+                        <Select
+                            id="h-country"
+                            className="mt-1 w-full"
+                            placeholder="Select a country"
+                            value={form.holiday_country_id ?? undefined}
+                            onChange={(value) => set('holiday_country_id', value ?? null)}
+                            options={countries.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))}
+                            showSearch
+                            optionFilterProp="label"
+                            allowClear
+                            loading={loadingCountries}
+                            disabled={isLoading}
+                            status={errors.holiday_country_id ? 'error' : undefined}
+                            notFoundContent={loadingCountries ? 'Loading countries…' : 'No countries found'}
+                        />
+                        {errors.holiday_country_id && (
+                            <p className="mt-1 text-xs text-rose-600">{errors.holiday_country_id[0]}</p>
+                        )}
+                        {!loadingCountries && countries.length === 0 && (
+                            <p className="mt-1 text-xs text-amber-600">
+                                No countries yet. Close this form and use “Add International Country” on the
+                                Holidays page first.
+                            </p>
+                        )}
+                    </div>
+                )}
+
                 {/* Date */}
                 <div>
                     <label className="block text-sm font-medium text-slate-700" htmlFor="h-date">

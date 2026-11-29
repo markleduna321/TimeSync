@@ -10,6 +10,7 @@ use App\Models\CompanyDocumentRelease;
 use App\Models\DeductionType;
 use App\Models\Department;
 use App\Models\Holiday;
+use App\Models\HolidayCountry;
 use App\Models\Payslip;
 use App\Models\Schedule;
 use App\Models\ScheduleOverride;
@@ -31,6 +32,7 @@ use App\Policies\CompanyDocumentPolicy;
 use App\Policies\CompanyDocumentReleasePolicy;
 use App\Policies\DeductionTypePolicy;
 use App\Policies\DepartmentPolicy;
+use App\Policies\HolidayCountryPolicy;
 use App\Policies\HolidayPolicy;
 use App\Policies\PayslipPolicy;
 use App\Policies\ScheduleOverridePolicy;
@@ -63,6 +65,7 @@ class AuthServiceProvider extends ServiceProvider
         Department::class => DepartmentPolicy::class,
         DeductionType::class => DeductionTypePolicy::class,
         Holiday::class => HolidayPolicy::class,
+        HolidayCountry::class => HolidayCountryPolicy::class,
         Payslip::class => PayslipPolicy::class,
         User::class => UserPolicy::class,
         UserAllowance::class => UserAllowancePolicy::class,
@@ -86,11 +89,17 @@ class AuthServiceProvider extends ServiceProvider
         $this->registerPolicies();
 
         // Document assignments and personal signatures must not bypass their policies.
+        // Holiday countries are admin-only, so managers must not bypass that policy either.
         Gate::before(function ($user, $ability, array $arguments) {
             $resource = $arguments[0] ?? null;
             if ($resource === CompanyDocument::class || $resource instanceof CompanyDocument
                 || $resource === CompanyDocumentRelease::class || $resource instanceof CompanyDocumentRelease
-                || $resource === UserSignature::class || $resource instanceof UserSignature) {
+                || $resource === UserSignature::class || $resource instanceof UserSignature
+                || $resource === HolidayCountry::class || $resource instanceof HolidayCountry) {
+                return null;
+            }
+            // Holiday-calendar settings affect payroll: admin-only, decided by UserPolicy.
+            if ($ability === 'manageHolidaySettings') {
                 return null;
             }
             if ($user->hasAnyRole(['super_admin', 'admin', 'manager'])) {

@@ -27,6 +27,7 @@ TABLE OF CONTENTS
     3.4  Configuring Government Deductions
     3.5  Adding User-Specific Deductions
     3.6  Adding User-Specific Allowances
+    3.7  Setting the Holiday Calendar
   PART 4 — DAILY OPERATIONS (Employee)
     4.1  Logging In & First Password Change
     4.2  Dashboard Overview
@@ -198,14 +199,40 @@ Go to:  Admin > Holidays  (left sidebar)
 Holidays affect payroll computation (holiday pay rules apply) and
 attendance records (employees are not marked absent on holidays).
 
+There are two kinds of holiday:
+
+  Local          Has no country. Observed by employees on the local
+                 holiday calendar. This is the default for every employee.
+  International  Belongs to one country. Observed only by employees
+                 assigned to that country (see 3.7).
+
+Adding a country (needed before adding international holidays):
+
+  Click "Add International Country" and enter:
+
+    Country name   e.g. "United States"
+    Code           2-3 letters, e.g. "US". Cannot be changed later.
+
+  Countries listed here fill the country dropdowns on this page and in
+  each employee's Pay Settings. You can rename a country at any time.
+  A country cannot be deleted while holidays or employees still use it.
+
 Click "Add Holiday" and fill in:
 
-  Name    Name of the holiday (e.g. "New Year's Day")
-  Date    The date of the holiday
-  Type    Regular Holiday or Special Non-Working Holiday
-  Repeat  Toggle ON if this holiday recurs annually every year
+  Applies to  Local holiday or International holiday
+  Country     Required for an international holiday
+  Name        Name of the holiday (e.g. "New Year's Day")
+  Date        The date of the holiday
+  Type        Regular Holiday or Special Non-Working Holiday. For an
+              international holiday this decides which pay rule applies.
+  Repeat      Toggle ON if this holiday recurs annually every year
 
-Click Save. Holidays appear in the attendance calendar for all users.
+Click Save. A holiday appears in the attendance calendar of every
+employee who observes it. The same date can hold one local holiday and
+one holiday per country.
+
+Use the All / Local / International filter (and the Country filter) to
+narrow the list.
 
 TIP: Add all national and local holidays for the year before generating
 payslips, as the payroll engine uses this list for computations.
@@ -383,6 +410,40 @@ Click "Add Allowance":
 
 The allowance will automatically appear as an earning line on this
 employee's payslips until removed.
+
+
+------------------------------------------------------------------------
+3.7  Setting the Holiday Calendar
+------------------------------------------------------------------------
+
+Go to:  Admin > Users  > user settings > Pay Settings tab > Holiday Calendar
+
+This decides which holidays the employee observes. It drives holiday
+pay, the attendance calendar, and how leave days are counted.
+
+  Local holidays          ON by default for every existing and new
+                          employee.
+  International holidays  OFF by default. Turn ON and choose a Country
+                          (countries are added on the Holidays page,
+                          see 2.6).
+
+Click "Save Holiday Calendar". Changes take effect on the next generated
+payslip; payslips already generated are not recalculated.
+
+  Local only          Only local holidays count. This is how the system
+                      behaved before international holidays existed.
+  International only  Only the selected country's holidays count. Local
+                      holidays become ordinary work days: absent if not
+                      worked, and no holiday pay.
+  Both                Both calendars count. If both have a holiday on
+                      the same date, only one is paid: a Regular holiday
+                      takes priority over a Special one, and the Local
+                      holiday is used when they are the same type.
+  Neither             No holidays count for this employee.
+
+Only administrators can change an employee's holiday calendar. The
+separate "Holiday Pay" toggle on the same tab still controls whether the
+holiday pay premium is included at all.
 
 
 ================================================================================

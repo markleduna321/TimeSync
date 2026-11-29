@@ -40,6 +40,15 @@ class UserPolicy
     }
 
     /**
+     * Holiday-calendar settings change what payroll pays, so unlike `update`
+     * a user may not manage their own.
+     */
+    public function manageHolidaySettings(User $authUser, User $user): bool
+    {
+        return $authUser->hasAnyRole(['super_admin', 'admin']);
+    }
+
+    /**
      * Managers+ can view any user's timesheet.
      * Team leads can only view timesheets of their own team members.
      * Employees can only view their own.

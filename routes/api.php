@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DeductionTypeController;
 use App\Http\Controllers\Api\HolidayController;
+use App\Http\Controllers\Api\HolidayCountryController;
 use App\Http\Controllers\Api\LeaveApplicationController;
 use App\Http\Controllers\Api\LeaveCreditController;
 use App\Http\Controllers\Api\LeaveMonetizationController;
@@ -34,6 +35,7 @@ use App\Http\Controllers\Api\UserAllowanceController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\UserDeductionController;
 use App\Http\Controllers\Api\UserGovernmentDeductionController;
+use App\Http\Controllers\Api\UserHolidaySettingController;
 use App\Http\Controllers\Api\UserPaySettingController;
 use App\Http\Controllers\Api\UserProfileController;
 use App\Http\Controllers\Api\UserExperienceController;
@@ -158,6 +160,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('/holidays/{holiday}',  [HolidayController::class, 'update']);
     Route::delete('/holidays/{holiday}', [HolidayController::class, 'destroy']);
 
+    // --- Holiday Countries (source for international holidays) ---
+    Route::get('/holiday-countries',                         [HolidayCountryController::class, 'index']);
+    Route::post('/holiday-countries',                        [HolidayCountryController::class, 'store']);
+    Route::patch('/holiday-countries/{holidayCountry:code}',  [HolidayCountryController::class, 'update']);
+    Route::delete('/holiday-countries/{holidayCountry:code}', [HolidayCountryController::class, 'destroy']);
+
     // --- Deduction Types ---
     Route::get('/deduction-types',           [DeductionTypeController::class, 'index']);
     Route::post('/deduction-types',          [DeductionTypeController::class, 'store']);
@@ -187,6 +195,10 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- Pay Setting Toggles (per user) ---
     Route::get('/users/{user}/pay-settings',          [UserPaySettingController::class, 'index']);
     Route::patch('/users/{user}/pay-settings/{code}', [UserPaySettingController::class, 'update']);
+
+    // --- Holiday Calendar Settings (per user: local / international + country) ---
+    Route::get('/users/{user}/holiday-settings', [UserHolidaySettingController::class, 'show']);
+    Route::put('/users/{user}/holiday-settings', [UserHolidaySettingController::class, 'update']);
 
     // --- Departments ---
     Route::get('/departments',                   [DepartmentController::class, 'index']);

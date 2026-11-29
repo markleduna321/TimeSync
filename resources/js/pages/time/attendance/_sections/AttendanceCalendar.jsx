@@ -174,8 +174,12 @@ function DayCell({ cell, onClick }) {
                 </div>
                 {/* Holiday name — shown on unworked holiday days */}
                 {holiday && (
-                    <span className="text-[10px] font-semibold text-sky-600 leading-tight truncate">
+                    <span
+                        className="text-[10px] font-semibold text-sky-600 leading-tight truncate"
+                        title={holiday.country ? `${holiday.name} (${holiday.country})` : holiday.name}
+                    >
                         {holiday.name}
+                        {holiday.country && <span className="font-medium text-sky-500"> · {holiday.country}</span>}
                     </span>
                 )}
                 {/* When employee worked on a holiday, show the premium rate */}
