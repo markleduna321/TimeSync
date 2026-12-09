@@ -8,8 +8,10 @@ use App\Http\Requests\UpdateUserRequest;
 use App\Http\Resources\UserResource;
 use App\Mail\WelcomeEmail;
 use App\Models\LeaveApplication;
+use App\Models\Role;
 use App\Models\User;
 use App\Services\HolidayService;
+use App\Services\SeatPlanService;
 use App\Services\UserStatusService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +23,10 @@ use Illuminate\Support\Facades\Mail;
 
 class AdminUserController extends Controller
 {
-    public function __construct(private HolidayService $holidayService) {}
+    public function __construct(
+        private HolidayService $holidayService,
+        private SeatPlanService $seatPlan,
+    ) {}
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -124,7 +129,7 @@ class AdminUserController extends Controller
 
         // Determine if the new user is a super_admin (skip forced password change)
         $roleIds      = $request->input('roles', []);
-        $isSuperAdmin = \App\Models\Role::whereIn('id', $roleIds)
+        $isSuperAdmin = Role::whereIn('id', $roleIds)
             ->where('slug', 'super_admin')
             ->exists();
 
@@ -133,19 +138,26 @@ class AdminUserController extends Controller
             ? $request->password
             : config('app.default_user_password');
 
-        $user = User::create([
-            'first_name'           => $request->first_name,
-            'middle_name'          => $request->middle_name,
-            'last_name'            => $request->last_name,
-            'email'                => $request->email,
-            'password'             => Hash::make($plainPassword),
-            'monthly_salary'       => $request->monthly_salary,
-            'must_change_password' => ! $isSuperAdmin,
-        ]);
+        $createUser = function () use ($request, $plainPassword, $isSuperAdmin) {
+            $user = User::create([
+                'first_name'           => $request->first_name,
+                'middle_name'          => $request->middle_name,
+                'last_name'            => $request->last_name,
+                'email'                => $request->email,
+                'password'             => Hash::make($plainPassword),
+                'monthly_salary'       => $request->monthly_salary,
+                'must_change_password' => ! $isSuperAdmin,
+            ]);
 
-        if ($request->filled('roles')) {
-            $user->roles()->sync($request->roles);
-        }
+            if ($request->filled('roles')) {
+                $user->roles()->sync($request->roles);
+            }
+
+            return $user;
+        };
+
+        // Super admins do not occupy a seat; everyone else needs a free one.
+        $user = $isSuperAdmin ? $createUser() : $this->seatPlan->reserveSeat($createUser);
 
         $user->load(['roles', 'schedule', 'department', 'account']);
 
@@ -185,18 +197,30 @@ class AdminUserController extends Controller
             unset($data['password']);
         }
 
-        $user->update($data);
+        // Only admins may change roles; block self-modification of roles.
+        $changesRoles = $request->has('roles') && $request->user()->hasAnyRole(['super_admin', 'admin']);
+
+        // A super admin does not occupy a seat. Moving one to an ordinary role
+        // adds a seat-occupying user, so it needs a free seat like a new user does.
+        $needsSeat = $changesRoles
+            && $user->hasRole('super_admin')
+            && ! Role::whereIn('id', $request->input('roles', []))->where('slug', 'super_admin')->exists();
+
+        $save = function () use ($user, $data, $request, $changesRoles) {
+            $user->update($data);
+
+            if ($changesRoles) {
+                $user->roles()->sync($request->roles);
+            }
+        };
+
+        $needsSeat ? $this->seatPlan->reserveSeat($save) : $save();
 
         // If the admin changed their OWN password, refresh the auth guard's cached
         // user so Sanctum's AuthenticateSession stores the NEW hash in the session.
         // Without this, the next request sees a hash mismatch and returns 401.
         if ($user->id === $request->user()->id && isset($data['password'])) {
             Auth::setUser($user);
-        }
-
-        // Only admins may change roles; block self-modification of roles.
-        if ($request->has('roles') && $request->user()->hasAnyRole(['super_admin', 'admin'])) {
-            $user->roles()->sync($request->roles);
         }
 
         $user->load(['roles', 'schedule', 'department', 'account']);

@@ -13,7 +13,7 @@ const ROLE_COLORS = {
     employee:    'text-slate-600',
 };
 
-export default function UserFormModal({ open, onClose, onSuccess }) {
+export default function UserFormModal({ open, onClose, onSuccess, onSeatLimit }) {
     const [form, setForm]     = useState(DEFAULT_FORM);
     const [errors, setErrors] = useState({});
 
@@ -62,7 +62,13 @@ export default function UserFormModal({ open, onClose, onSuccess }) {
             // is always visible); fall back to plain onClose.
             (onSuccess ?? onClose)();
         } catch (err) {
-            if (err?.status === 422) setErrors(err.data?.errors ?? {});
+            if (err?.status === 422) {
+                const fieldErrors = err.data?.errors ?? {};
+                setErrors(fieldErrors);
+                // No free seat: the page shows the limit prompt; the form stays
+                // open so nothing typed is lost if the limit is raised.
+                if (fieldErrors.seat_limit) onSeatLimit?.(fieldErrors.seat_limit[0]);
+            }
         }
     }
 
@@ -78,6 +84,12 @@ export default function UserFormModal({ open, onClose, onSuccess }) {
             destroyOnHidden
         >
             <div className="mt-4 space-y-4">
+                {errors.seat_limit && (
+                    <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                        {errors.seat_limit[0]}
+                    </p>
+                )}
+
                 {/* First Name + Last Name */}
                 <div className="grid grid-cols-2 gap-3">
                     <div>

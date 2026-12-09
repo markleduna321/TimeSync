@@ -20,6 +20,7 @@ TABLE OF CONTENTS
     2.6  Adding Holidays
     2.7  Creating Users
     2.8  Setting Up Teams
+    2.9  Setting the User Limit (Super Admin only)
   PART 3 — PER-USER CONFIGURATION (Admin)
     3.1  Assigning a Work Schedule
     3.2  Assigning Break Configuration
@@ -290,6 +291,47 @@ After creating the team:
 
 A user can belong to multiple teams. The team leader will be able to
 see all team members' timesheets on the Timesheets page.
+
+
+------------------------------------------------------------------------
+2.9  Setting the User Limit (Super Admin only)
+------------------------------------------------------------------------
+
+Go to:  Admin > Users  > "User Limit" button (beside "New User")
+
+Only super admins see this button. It shows how many users exist
+against the limit, e.g. "User Limit (8/10)". Super admins are never
+counted; every other user takes one place.
+
+  Seat plan       ON by default.
+                    ON   The limit is the number of Seats.
+                    OFF  The limit is fixed at 10 users. Seats and
+                         pricing are kept and apply again when the seat
+                         plan is turned back on.
+  Seats           Maximum number of users. Default 10. Cannot be lower
+                  than Minimum seats or than the users that already
+                  exist.
+  Price per seat  Default 50. Used to show the plan cost
+                  (Seats x Price per seat). Nothing is charged.
+  Minimum seats   Default 10. The smallest number of Seats allowed.
+
+Click Save to apply.
+
+When the limit is reached, anyone adding a user is stopped:
+
+  Seat plan ON    "Your current plan only allows up to 10 users."
+  Seat plan OFF   "Server full. Upgrade your server to add more users."
+
+Admins see the message when they click "New User" and are told to
+contact their super admin. Super admins can still open the form (a new
+super admin needs no place) and get a shortcut to the User Limit.
+
+Notes:
+  - Turning the seat plan OFF while more than 10 users exist removes
+    nobody, but no users can be added until fewer than 10 remain or the
+    seat plan is turned back on.
+  - Deleting a user frees their place.
+  - Changing a super admin to an ordinary role needs a free place.
 
 
 ================================================================================

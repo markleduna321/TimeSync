@@ -1,13 +1,14 @@
 import React, { useRef, useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
-import { Search, UserPlus, X } from 'lucide-react';
-import { Modal, Select } from 'antd';
+import { Search, UserPlus, Users, X } from 'lucide-react';
+import { Modal, Select, Spin } from 'antd';
 import { usePage } from '@inertiajs/react';
-import { useGetUsersQuery, useDeleteUserMutation } from '@/features/users/usersApi';
+import { useGetUsersQuery, useDeleteUserMutation, useGetSeatPlanQuery } from '@/features/users/usersApi';
 import { useGetDepartmentsQuery } from '@/features/organization/organizationApi';
 import UserTable from './_sections/UserTable';
 import UserFormModal from './_sections/UserFormModal';
 import UserEditModal from './_sections/UserEditModal';
+import UserLimitModal from './_sections/UserLimitModal';
 
 const ALL_ROLE_OPTIONS = [
     { value: 'super_admin', label: 'Super Admin' },
@@ -19,7 +20,10 @@ const ALL_ROLE_OPTIONS = [
 
 export default function AdminUsersPage() {
     const { props } = usePage();
-    const isSuperAdmin = (props.auth?.user?.roles ?? []).includes('super_admin');
+    const authRoles    = props.auth?.user?.roles ?? [];
+    const isSuperAdmin = authRoles.includes('super_admin');
+    // The API only shows the user limit to super admins and admins.
+    const canViewLimit = isSuperAdmin || authRoles.includes('admin');
 
     const ROLE_OPTIONS = isSuperAdmin
         ? ALL_ROLE_OPTIONS
@@ -27,7 +31,43 @@ export default function AdminUsersPage() {
 
     const [page, setPage]               = useState(1);
     const [createOpen, setCreateOpen]   = useState(false);
+    const [limitOpen, setLimitOpen]     = useState(false);
     const [editingUser, setEditingUser] = useState(null);
+
+    const { data: planData, isLoading: planLoading } = useGetSeatPlanQuery(undefined, { skip: !canViewLimit });
+    const plan   = planData?.data;
+    const isFull = !!plan && plan.remaining <= 0;
+
+    function showLimitPrompt(serverMessage) {
+        const title   = plan?.limit_title ?? 'Cannot add user';
+        const content = plan?.limit_message ?? serverMessage ?? 'No more users can be added.';
+
+        if (isSuperAdmin) {
+            Modal.confirm({
+                title,
+                content,
+                okText: 'Manage User Limit',
+                cancelText: 'Close',
+                onOk: () => setLimitOpen(true),
+            });
+        } else {
+            Modal.warning({
+                title,
+                content: `${content} Contact your super admin.`,
+                okText: 'OK',
+            });
+        }
+    }
+
+    function openCreate() {
+        // Super admins can still add another super admin (who needs no seat),
+        // so only they get past a full limit; the server decides for them.
+        if (isFull && !isSuperAdmin) {
+            showLimitPrompt();
+            return;
+        }
+        setCreateOpen(true);
+    }
 
     // Filter state
     const [searchInput, setSearchInput] = useState('');
@@ -94,20 +134,37 @@ export default function AdminUsersPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-xl font-bold text-slate-800">Users</h1>
                     <p className="mt-0.5 text-sm text-slate-500">
                         Manage accounts, roles, schedules, and benefits.
                     </p>
                 </div>
-                <button
-                    onClick={() => setCreateOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors"
-                >
-                    <UserPlus size={15} />
-                    New User
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    {isSuperAdmin && (
+                        <button
+                            onClick={() => setLimitOpen(true)}
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors"
+                        >
+                            <Users size={15} />
+                            User Limit
+                            {planLoading && <Spin size="small" />}
+                            {plan && (
+                                <span className={isFull ? 'text-rose-600' : 'text-slate-500'}>
+                                    ({plan.used}/{plan.seats})
+                                </span>
+                            )}
+                        </button>
+                    )}
+                    <button
+                        onClick={openCreate}
+                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors"
+                    >
+                        <UserPlus size={15} />
+                        New User
+                    </button>
+                </div>
             </div>
 
             {/* Table card */}
@@ -196,7 +253,16 @@ export default function AdminUsersPage() {
                     setCreateOpen(false);
                     clearFilters();
                 }}
+                onSeatLimit={showLimitPrompt}
             />
+
+            {/* User limit: seat plan switch, seats and pricing (super admin only) */}
+            {isSuperAdmin && (
+                <UserLimitModal
+                    open={limitOpen}
+                    onClose={() => setLimitOpen(false)}
+                />
+            )}
 
             {/* Edit modal (full tabbed profile hub) */}
             <UserEditModal

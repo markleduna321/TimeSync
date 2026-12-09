@@ -4,7 +4,7 @@ import { baseQueryWithCsrf } from '@/features/csrfBaseQuery';
 export const usersApi = createApi({
     reducerPath: 'usersApi',
     baseQuery: baseQueryWithCsrf('/api'),
-    tagTypes: ['User'],
+    tagTypes: ['User', 'SeatPlan'],
     // Do not retain the cache after components unmount (e.g. on logout/login
     // the Redux store persists across Inertia SPA navigations, so stale
     // cross-session data would be served to the next logged-in user).
@@ -30,17 +30,28 @@ export const usersApi = createApi({
             query: (id) => `/admin/users/${id}`,
             providesTags: (_r, _e, id) => [{ type: 'User', id }],
         }),
+        // Adding, removing or re-roling a user changes how many seats are in use.
         createUser: builder.mutation({
             query: (body) => ({ url: '/admin/users', method: 'POST', body }),
-            invalidatesTags: [{ type: 'User', id: 'LIST' }],
+            invalidatesTags: [{ type: 'User', id: 'LIST' }, 'SeatPlan'],
         }),
         updateUser: builder.mutation({
             query: ({ id, ...body }) => ({ url: `/admin/users/${id}`, method: 'PATCH', body }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: 'User', id }, { type: 'User', id: 'LIST' }],
+            invalidatesTags: (_r, _e, { id }) => [{ type: 'User', id }, { type: 'User', id: 'LIST' }, 'SeatPlan'],
         }),
         deleteUser: builder.mutation({
             query: (id) => ({ url: `/admin/users/${id}`, method: 'DELETE' }),
-            invalidatesTags: [{ type: 'User', id: 'LIST' }],
+            invalidatesTags: [{ type: 'User', id: 'LIST' }, 'SeatPlan'],
+        }),
+
+        /* ── Seat plan: user limit, on/off switch and per-seat pricing ── */
+        getSeatPlan: builder.query({
+            query: () => '/seat-plan',
+            providesTags: ['SeatPlan'],
+        }),
+        updateSeatPlan: builder.mutation({
+            query: (body) => ({ url: '/seat-plan', method: 'PUT', body }),
+            invalidatesTags: ['SeatPlan'],
         }),
     }),
 });
@@ -51,4 +62,6 @@ export const {
     useCreateUserMutation,
     useUpdateUserMutation,
     useDeleteUserMutation,
+    useGetSeatPlanQuery,
+    useUpdateSeatPlanMutation,
 } = usersApi;

@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleOverrideController;
+use App\Http\Controllers\Api\SeatPlanController;
 use App\Http\Controllers\Api\TeamController;
 use App\Http\Controllers\Api\TrainingEntryController;
 use App\Http\Controllers\Api\ThirteenthMonthController;
@@ -150,6 +151,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // --- Admin: User management ---
     Route::apiResource('admin/users', AdminUserController::class);
+
+    // --- Seat Plan (user limit and per-seat pricing; one plan for the whole app) ---
+    Route::get('/seat-plan', [SeatPlanController::class, 'show']);
+    Route::put('/seat-plan', [SeatPlanController::class, 'update']);
 
     // --- Teams ---
     Route::apiResource('teams', TeamController::class);

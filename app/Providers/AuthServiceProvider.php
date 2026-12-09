@@ -14,6 +14,7 @@ use App\Models\HolidayCountry;
 use App\Models\Payslip;
 use App\Models\Schedule;
 use App\Models\ScheduleOverride;
+use App\Models\SeatPlan;
 use App\Models\Team;
 use App\Models\TimeLog;
 use App\Models\TrainingEntry;
@@ -37,6 +38,7 @@ use App\Policies\HolidayPolicy;
 use App\Policies\PayslipPolicy;
 use App\Policies\ScheduleOverridePolicy;
 use App\Policies\SchedulePolicy;
+use App\Policies\SeatPlanPolicy;
 use App\Policies\TeamPolicy;
 use App\Policies\TimeLogPolicy;
 use App\Policies\TrainingEntryPolicy;
@@ -72,6 +74,7 @@ class AuthServiceProvider extends ServiceProvider
         TimeLog::class => TimeLogPolicy::class,
         Schedule::class => SchedulePolicy::class,
         ScheduleOverride::class => ScheduleOverridePolicy::class,
+        SeatPlan::class => SeatPlanPolicy::class,
         UserBreakConfig::class => BreakConfigPolicy::class,
         Team::class => TeamPolicy::class,
         TrainingEntry::class => TrainingEntryPolicy::class,
@@ -90,12 +93,14 @@ class AuthServiceProvider extends ServiceProvider
 
         // Document assignments and personal signatures must not bypass their policies.
         // Holiday countries are admin-only, so managers must not bypass that policy either.
+        // The seat plan is changed by super admins only.
         Gate::before(function ($user, $ability, array $arguments) {
             $resource = $arguments[0] ?? null;
             if ($resource === CompanyDocument::class || $resource instanceof CompanyDocument
                 || $resource === CompanyDocumentRelease::class || $resource instanceof CompanyDocumentRelease
                 || $resource === UserSignature::class || $resource instanceof UserSignature
-                || $resource === HolidayCountry::class || $resource instanceof HolidayCountry) {
+                || $resource === HolidayCountry::class || $resource instanceof HolidayCountry
+                || $resource === SeatPlan::class || $resource instanceof SeatPlan) {
                 return null;
             }
             // Holiday-calendar settings affect payroll: admin-only, decided by UserPolicy.

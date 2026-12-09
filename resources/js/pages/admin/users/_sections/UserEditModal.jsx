@@ -786,6 +786,11 @@ function RolesTab({ user }) {
                 ))}
             </div>
             {errors.roles && <p className="text-xs text-rose-600">{errors.roles[0]}</p>}
+            {errors.seat_limit && (
+                <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                    {errors.seat_limit[0]} This user would need a seat once they are no longer a super admin.
+                </p>
+            )}
 
             <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
                 {saved && <SavedBadge />}

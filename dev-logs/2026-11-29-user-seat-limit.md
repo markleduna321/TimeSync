@@ -1,0 +1,87 @@
+### Phase 1: User seat limit — data model, enforcement, and API
+
+- **Timestamp:** 2026-11-29 12:12 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, QA
+- **Files Modified/Created:**
+  - `../database/migrations/2026_11_29_000004_create_seat_plans_table.php` — `seat_plans` table (`seats`, `price_per_seat`, `min_seats`, `updated_by`); inserts the single default row (10 seats, 50 per seat, minimum 10). Reversible.
+  - `../app/Models/SeatPlan.php` — Model with defaults and casts.
+  - `../app/Services/SeatPlanService.php` — Counts seat-occupying users (everyone except super admins), `reserveSeat()` (check and insert in one transaction with a row lock), and `update()`.
+  - `../app/Http/Controllers/Api/SeatPlanController.php` — `show` and `update`.
+  - `../app/Http/Requests/UpdateSeatPlanRequest.php` — Validates seats, price per seat, and minimum seats.
+  - `../app/Http/Resources/SeatPlanResource.php` — `seats`, `used`, `remaining`; pricing fields only for super admins.
+  - `../app/Policies/SeatPlanPolicy.php` — View: super admin and admin. Update: super admin only.
+  - `../app/Providers/AuthServiceProvider.php` — Registers the policy and exempts `SeatPlan` from the global privileged-role bypass.
+  - `../app/Http/Controllers/Api/AdminUserController.php` — Creating a non-super-admin user needs a free seat; moving a super admin to an ordinary role needs a free seat.
+  - `../app/Http/Controllers/Auth/RegisteredUserController.php` — Public registration needs a free seat.
+  - `../routes/api.php` — `GET /seat-plan`, `PUT /seat-plan`.
+  - `../tests/Feature/SeatPlanTest.php` — Limit, pricing, permissions, validation, role change, registration, and migration rollback.
+- **Issues Encountered:**
+  - In `AdminUserController@update` the role sync ran after the other fields were saved, so a rejected role change would have left a half-applied update.
+  - A "seats at least the current user count" rule in the Form Request could be passed and then become false before the save.
+  - Very large seat or price values would have overflowed the columns and returned a server error.
+  - MySQL was not running, so the migration could not be dry-run against the development database.
+  - SQLite ignores row locks, so the tests cannot exercise the concurrency guard.
+- **Resolution:**
+  - The field update and role sync now run in one closure, inside the seat reservation when a seat is needed; a test confirms nothing is saved on rejection.
+  - The usage check moved from the Form Request into `SeatPlanService::update()`, under the same lock as user creation. The API response is the same 422 with an error under `seats`. This differs from the approved plan in where the rule lives, not in behaviour.
+  - Added upper bounds (100,000 seats; 9,999,999.99 per seat). These were not in the approved plan.
+  - Compiled the migration's `up`/`down` statements for the MySQL grammar in pretend mode (nothing executed) and reviewed the SQL. The migration has not been applied.
+  - The lock is unverified under real concurrency and needs MySQL to test.
+- **QA Checklist Result:** Pass for Phase 1 scope (backend only; frontend and UI/UX items are not applicable until Phase 2).
+  - JavaScript purity: no JavaScript changed.
+  - `web.php` untouched; `api.php` additions return JSON only.
+  - Form Request for the new PUT endpoint; Policy on the new resource; Eloquent Resource for every JSON body; migration reversible (covered by a test).
+  - Business logic lives in a Service class.
+  - Naming and file placement follow Sections 2 and 8.
+  - Security: `auth:sanctum` on both routes; no primary key in the URL (single plan); no raw arrays returned.
+  - No guarded terminal commands were run (no migrate, seed, build, or git).
+  - 69 tests passed with 899 assertions across all suites that isolate themselves in memory; new files pass Pint. The full suite was not run because several pre-existing tests would reset the development database.
+- **Next Steps:**
+  - The user must apply the migration (`php artisan migrate`) once MySQL is running. Until then, creating a user fails because the `seat_plans` table does not exist.
+  - Until Phase 2 lands, the existing New User form shows nothing when the server rejects a user for the seat limit, and there is no screen for changing the plan.
+  - Phase 2 (awaiting approval): RTK Query endpoints, super-admin-only User Limit button and modal, limit prompt, and the user guide.
+
+### Phase 2: User seat limit — on/off switch and User Limit UI
+
+- **Timestamp:** 2026-12-09 15:13 +08:00
+- **Mode:** Agent
+- **Persona(s) Active:** Tech Lead, Backend, Frontend, UI/UX, QA
+- **Files Modified/Created:**
+  - `../database/migrations/2026_12_09_000001_add_is_enabled_to_seat_plans_table.php` — `is_enabled` flag on `seat_plans`, default on. Reversible. Added as a new migration so it is safe whether or not the Phase 1 migration has been applied.
+  - `../app/Models/SeatPlan.php` — Flag cast, fixed `BASE_SEATS = 10`, `limit()` (seats when on, 10 when off), and the prompt wording for each state.
+  - `../app/Services/SeatPlanService.php` — Enforces `limit()`; rejects with the plan message when on and "Server full. Upgrade your server to add more users." when off; checks seats against usage only when the plan is on.
+  - `../app/Http/Requests/UpdateSeatPlanRequest.php` — `is_enabled` is a required boolean.
+  - `../app/Http/Resources/SeatPlanResource.php` — `seats` is now the limit in force; adds `limit_title` and `limit_message`; super admins also get `is_enabled`, `plan_seats`, `base_seats`.
+  - `../tests/Feature/SeatPlanTest.php` — New response shape; switch off above and below ten users; switch back on; permissions; rollback of the new migration.
+  - `../resources/js/features/users/usersApi.js` — `SeatPlan` tag, `getSeatPlan`, `updateSeatPlan`; user mutations refresh usage.
+  - `../resources/js/pages/admin/users/page.jsx` — Super-admin-only "User Limit" button with usage, limit prompt, responsive header.
+  - `../resources/js/pages/admin/users/_sections/UserLimitModal.jsx` — Usage bar, Seat plan switch, seats, price per seat, minimum seats, live cost, warnings, inline errors.
+  - `../resources/js/pages/admin/users/_sections/UserFormModal.jsx` — Reports a seat-limit rejection to the page and shows it in the form.
+  - `../resources/js/pages/admin/users/_sections/UserEditModal.jsx` — Roles tab shows the limit message when demoting a super admin is rejected.
+  - `../TIMESYNC_USER_GUIDE.txt` — New section 2.9 "Setting the User Limit (Super Admin only)".
+- **Issues Encountered:**
+  - Blocking "New User" for everyone when full would have stopped a super admin from adding another super admin, who needs no seat.
+  - Using the server's single-sentence error as the prompt body would have repeated "Server full" under a "Server full" title.
+  - `tests/Unit/StoreScheduleOverrideRequestTest.php` failed (5 tests) because MySQL was not running. It does not isolate itself: it uses the application's default (MySQL) connection and creates users with the factory, with no transaction or cleanup.
+  - That file was included in two runs on 2026-11-29 (holiday Phase 2 and seat-limit Phase 1) and passed, which it can only do with MySQL reachable. Those runs therefore almost certainly inserted 8 factory users (4 per run) into the development database. The earlier statements in this log and the holiday log that only self-isolating suites were run, and that MySQL was not running, were wrong for those two runs.
+- **Resolution:**
+  - Admins are stopped at the button; super admins can open the form and the server decides. This differs from the approved plan.
+  - The API returns a separate title and message for the prompt; the validation error keeps the single sentence.
+  - The 5 failures are unrelated to this change. The file is excluded from further runs and was not modified.
+  - Not resolved: the stray users could not be confirmed or removed because MySQL was not running. Reported to the user with a query to find them. They have no roles, so each would count against the user limit.
+- **QA Checklist Result:** Pass at code level; browser checks outstanding.
+  - JavaScript purity: plain JavaScript only.
+  - `web.php` untouched; `api.php` untouched (no new routes); the existing Form Request, Policy, and Resource cover the change; the new migration is reversible (covered by a test); logic lives in the Service and Model.
+  - `invalidatesTags` on every mutation, `providesTags` on the new query; the API slice was already registered in `store/index.js`.
+  - 422 errors are shown under their fields; no internal links were added; persistent layout unchanged.
+  - No `components/ui` file was created or changed. `components/ui` was searched first; the Users screens use inline Tailwind buttons, so that convention was kept.
+  - Loading states on the button, the modal, and the save; no destructive action was added; no new list.
+  - Keyboard access, focus trapping, and responsive layout at `sm`/`md`/`lg`: Code-level pass — requires browser verification. Modals stack at most two deep (form plus prompt).
+  - `credentials: 'include'` is set in the shared base query; no guarded terminal commands were run.
+  - 8 seat plan tests pass (136 assertions); 66 tests pass across the suites that isolate themselves in memory. The Users page and everything it imports compiled in memory with esbuild (no bundle written). Changed PHP files pass Pint.
+  - Not verified: nothing was exercised in a browser or against MySQL; the row lock is still untested under real concurrency.
+- **Next Steps:**
+  - User to start MySQL and run `php artisan migrate` (five pending migrations if none have been applied), then check the User Limit button, modal, and both prompts in a browser.
+  - User to check for and remove the stray test users from 2026-11-29.
+  - Optional: make `StoreScheduleOverrideRequestTest` use an in-memory database like the newer suites.

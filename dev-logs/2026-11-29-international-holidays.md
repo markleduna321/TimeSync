@@ -126,3 +126,9 @@
 - **Next Steps:**
   - User to start MySQL, run `php artisan migrate`, then check the Holidays page, the country modal, the Pay Settings tab, and the attendance calendar in a browser.
   - Optional follow-ups reported to the user: the pre-existing Pay Settings endpoint lets a user toggle their own pay settings; managers can write holidays through the global policy bypass.
+
+### Correction (2026-12-09): Phase 2 test run touched the development database
+
+- The Phase 2 run of "63 tests across all suites that isolate themselves in memory" included `../tests/Unit/StoreScheduleOverrideRequestTest.php`, which does not isolate itself. It uses the application's default (MySQL) connection and creates users with the factory, with no transaction or cleanup.
+- It passed, which requires MySQL to have been reachable at that moment. The statement that MySQL was not running was not re-checked after Phase 1 and was wrong for that run.
+- Effect: almost certainly 4 factory users inserted into the development database around 2026-11-29 11:25–11:34 +08:00 (and 4 more during the seat-limit Phase 1 run around 12:08–12:12 +08:00). Not confirmed or cleaned up, because MySQL was not running on 2026-12-09. Details are in `2026-11-29-user-seat-limit.md`, Phase 2.
