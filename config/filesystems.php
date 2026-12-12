@@ -62,6 +62,21 @@ return [
             'throw' => false,
         ],
 
+        // AsuraTrack screenshots — private Cloudflare R2 bucket, accessed only via short-lived signed URLs.
+        'r2' => [
+            'driver' => 's3',
+            'key' => env('R2_ACCESS_KEY_ID'),
+            'secret' => env('R2_SECRET_ACCESS_KEY'),
+            'region' => env('R2_REGION', 'auto'),
+            'bucket' => env('R2_BUCKET'),
+            'endpoint' => env('R2_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'visibility' => 'private',
+            // Prepended to AsuraTrack object keys so deployments sharing a bucket stay isolated.
+            'key_prefix' => env('R2_PREFIX', ''),
+            'throw' => false,
+        ],
+
     ],
 
     /*

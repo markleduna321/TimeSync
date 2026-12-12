@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Clock, Coffee, Timer, LogIn, LogOut, Play, Square } from 'lucide-react';
+import { Clock, Coffee, Timer, LogIn, LogOut, Play, Square, Info } from 'lucide-react';
 import {
     useClockInMutation,
     useClockOutMutation,
@@ -9,6 +9,7 @@ import {
     useBreakEndMutation,
 } from '@/features/timekeeping/timelogApi';
 import { useGetMyBreakConfigQuery } from '@/features/timekeeping/breakConfigApi';
+import { useGetMyClockInMethodsQuery } from '@/features/timekeeping/clockInMethodApi';
 
 const STATUS_CONFIG = {
     active:      { label: 'Working',       dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', strip: 'bg-emerald-500' },
@@ -61,7 +62,7 @@ function Spinner() {
     );
 }
 
-function ActionButton({ onClick, loading, disabled, icon: Icon, label, variant = 'primary' }) {
+function ActionButton({ onClick, loading, disabled, icon: Icon, label, variant = 'primary', title }) {
     const variants = {
         primary:   'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-200',
         danger:    'bg-rose-600 hover:bg-rose-700 text-white shadow-sm shadow-rose-200',
@@ -73,6 +74,8 @@ function ActionButton({ onClick, loading, disabled, icon: Icon, label, variant =
         <button
             onClick={onClick}
             disabled={disabled || loading}
+            title={title}
+            aria-disabled={disabled || loading}
             className={`
                 flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium
                 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed
@@ -101,6 +104,16 @@ export default function ClockWidget({ timelog, schedule, isLoading }) {
     const { data: breakConfigData } = useGetMyBreakConfigQuery();
     const breakConfig = breakConfigData?.data ?? breakConfigData ?? {};
 
+    // Web clock-in can be turned off per user; the server enforces it, this mirrors it in the UI.
+    const { data: methodsData, refetch: refetchMethods } = useGetMyClockInMethodsQuery();
+    const methods = methodsData?.data;
+    const webLocked = methods?.allow_web === false;
+    const otherMethods = [
+        methods?.allow_biometric && 'the biometric terminal',
+        methods?.allow_desktop && 'the AsuraTrack desktop app',
+    ].filter(Boolean);
+    const lockTitle = webLocked ? 'Web clock-in is disabled for your account' : undefined;
+
     const [clockIn,    { isLoading: clockingIn    }] = useClockInMutation();
     const [clockOut,   { isLoading: clockingOut   }] = useClockOutMutation();
     const [lunchStart, { isLoading: startingLunch }] = useLunchStartMutation();
@@ -118,9 +131,10 @@ export default function ClockWidget({ timelog, schedule, isLoading }) {
         try {
             await fn().unwrap();
         } catch (err) {
+            if (err?.data?.code === 'web_clock_in_disabled') refetchMethods();
             setError(err?.data?.message ?? 'An error occurred. Please try again.');
         }
-    }, []);
+    }, [refetchMethods]);
 
     const status = timelog?.status ?? 'none';
     const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.none;
@@ -141,6 +155,7 @@ export default function ClockWidget({ timelog, schedule, isLoading }) {
         ? Math.floor((now - new Date(activeBreak.start)) / 60000)
         : null;
     const anyLoading = clockingIn || clockingOut || startingLunch || endingLunch || startingBreak || endingBreak;
+    const actionsDisabled = anyLoading || webLocked;
 
     return (
         <div className="relative bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
@@ -216,6 +231,19 @@ export default function ClockWidget({ timelog, schedule, isLoading }) {
                     </div>
                 )}
 
+                {/* Web clock-in turned off for this user */}
+                {webLocked && (
+                    <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+                        <Info size={14} className="mt-px shrink-0" />
+                        <span>
+                            Web clock-in is turned off for your account.
+                            {otherMethods.length > 0
+                                ? ` Please use ${otherMethods.join(' or ')}.`
+                                : ' Please contact your administrator.'}
+                        </span>
+                    </div>
+                )}
+
                 {/* Error */}
                 {error && (
                     <div className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-rose-700">
@@ -227,30 +255,30 @@ export default function ClockWidget({ timelog, schedule, isLoading }) {
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2">
                     {status === 'none' && (
-                        <ActionButton onClick={() => handleAction(clockIn)} loading={clockingIn} disabled={anyLoading} icon={LogIn} label="Clock In" variant="primary" />
+                        <ActionButton onClick={() => handleAction(clockIn)} loading={clockingIn} disabled={actionsDisabled} title={lockTitle} icon={LogIn} label="Clock In" variant="primary" />
                     )}
 
                     {status === 'active' && (
                         <>
-                            <ActionButton onClick={() => handleAction(clockOut)} loading={clockingOut} disabled={anyLoading} icon={LogOut} label="Clock Out" variant="danger" />
+                            <ActionButton onClick={() => handleAction(clockOut)} loading={clockingOut} disabled={actionsDisabled} title={lockTitle} icon={LogOut} label="Clock Out" variant="danger" />
                             {!timelog?.lunch_start && (
-                                <ActionButton onClick={() => handleAction(lunchStart)} loading={startingLunch} disabled={anyLoading} icon={Coffee} label="Start Lunch" variant="warning" />
+                                <ActionButton onClick={() => handleAction(lunchStart)} loading={startingLunch} disabled={actionsDisabled} title={lockTitle} icon={Coffee} label="Start Lunch" variant="warning" />
                             )}
                             {breaksAllowed && !break1?.start && (
-                                <ActionButton onClick={() => handleAction(breakStart)} loading={startingBreak} disabled={anyLoading} icon={Play} label="Break 1" variant="secondary" />
+                                <ActionButton onClick={() => handleAction(breakStart)} loading={startingBreak} disabled={actionsDisabled} title={lockTitle} icon={Play} label="Break 1" variant="secondary" />
                             )}
                             {breaksAllowed && maxBreaks >= 2 && break1Done && !break2?.start && (
-                                <ActionButton onClick={() => handleAction(breakStart)} loading={startingBreak} disabled={anyLoading} icon={Play} label="Break 2" variant="secondary" />
+                                <ActionButton onClick={() => handleAction(breakStart)} loading={startingBreak} disabled={actionsDisabled} title={lockTitle} icon={Play} label="Break 2" variant="secondary" />
                             )}
                         </>
                     )}
 
                     {status === 'on_lunch' && (
-                        <ActionButton onClick={() => handleAction(lunchEnd)} loading={endingLunch} disabled={anyLoading} icon={Coffee} label="End Lunch" variant="warning" />
+                        <ActionButton onClick={() => handleAction(lunchEnd)} loading={endingLunch} disabled={actionsDisabled} title={lockTitle} icon={Coffee} label="End Lunch" variant="warning" />
                     )}
 
                     {status === 'on_break' && (
-                        <ActionButton onClick={() => handleAction(breakEnd)} loading={endingBreak} disabled={anyLoading} icon={Square} label={`End Break ${activeBreakIndex ?? ''}`} variant="secondary" />
+                        <ActionButton onClick={() => handleAction(breakEnd)} loading={endingBreak} disabled={actionsDisabled} title={lockTitle} icon={Square} label={`End Break ${activeBreakIndex ?? ''}`} variant="secondary" />
                     )}
 
                     {status === 'clocked_out' && (

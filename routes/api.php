@@ -5,17 +5,24 @@ use App\Http\Controllers\Api\External\AuthTokenController;
 use App\Http\Controllers\Api\External\ExternalUserController;
 use App\Http\Controllers\Api\External\ExternalTimeLogController;
 use App\Http\Controllers\Api\External\ExternalTimeLogPunchController;
+use App\Http\Controllers\Api\Tracker\TrackerActivityController;
+use App\Http\Controllers\Api\Tracker\TrackerAuthController;
+use App\Http\Controllers\Api\Tracker\TrackerBootstrapController;
+use App\Http\Controllers\Api\Tracker\TrackerPunchController;
+use App\Http\Controllers\Api\Tracker\TrackerScreenshotController;
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AllowanceTypeController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AttendanceCorrectionController;
 use App\Http\Controllers\Api\BreakConfigController;
+use App\Http\Controllers\Api\ClockInMethodController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartmentController;
 use App\Http\Controllers\Api\DeductionTypeController;
 use App\Http\Controllers\Api\HolidayController;
 use App\Http\Controllers\Api\HolidayCountryController;
+use App\Http\Controllers\Api\IdleReportController;
 use App\Http\Controllers\Api\LeaveApplicationController;
 use App\Http\Controllers\Api\LeaveCreditController;
 use App\Http\Controllers\Api\LeaveMonetizationController;
@@ -32,6 +39,8 @@ use App\Http\Controllers\Api\TrainingEntryController;
 use App\Http\Controllers\Api\ThirteenthMonthController;
 use App\Http\Controllers\Api\TimesheetController;
 use App\Http\Controllers\Api\TimeLogController;
+use App\Http\Controllers\Api\TrackerSettingController;
+use App\Http\Controllers\Api\WorkActivityController;
 use App\Http\Controllers\Api\UserAllowanceController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\UserDeductionController;
@@ -52,7 +61,8 @@ use App\Http\Controllers\Api\AdminUserDocumentController;
 |
 */
 
-Route::middleware('auth:sanctum')->group(function () {
+// Internal API for the TimeSync web app — session cookie only (kiosk/desktop bearer tokens are refused).
+Route::middleware(['auth:sanctum', 'session.only'])->group(function () {
     Route::prefix('company-document-releases')->name('company-document-releases.')->group(function () {
         $controller = \App\Http\Controllers\Api\CompanyDocumentReleaseController::class;
         Route::get('/', [$controller, 'index'])->name('index');
@@ -109,13 +119,29 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('time-log')->group(function () {
         Route::get('/today',       [TimeLogController::class, 'today']);
         Route::get('/history',     [TimeLogController::class, 'history']);
-        Route::post('/clock-in',   [TimeLogController::class, 'clockIn']);
-        Route::post('/clock-out',  [TimeLogController::class, 'clockOut']);
-        Route::post('/lunch-start',[TimeLogController::class, 'lunchStart']);
-        Route::post('/lunch-end',  [TimeLogController::class, 'lunchEnd']);
-        Route::post('/break-start',[TimeLogController::class, 'breakStart']);
-        Route::post('/break-end',  [TimeLogController::class, 'breakEnd']);
+
+        // Clock actions are blocked only for users whose clock-in methods exclude TimeSync web.
+        Route::middleware('clock.web')->group(function () {
+            Route::post('/clock-in',   [TimeLogController::class, 'clockIn']);
+            Route::post('/clock-out',  [TimeLogController::class, 'clockOut']);
+            Route::post('/lunch-start',[TimeLogController::class, 'lunchStart']);
+            Route::post('/lunch-end',  [TimeLogController::class, 'lunchEnd']);
+            Route::post('/break-start',[TimeLogController::class, 'breakStart']);
+            Route::post('/break-end',  [TimeLogController::class, 'breakEnd']);
+        });
     });
+
+    // --- Clock-in Methods (web / biometric / desktop app; admin-managed) ---
+    Route::get('/clock-in-methods/me',        [ClockInMethodController::class, 'mine']);
+    Route::get('/users/{user}/clock-in-methods', [ClockInMethodController::class, 'show']);
+    Route::put('/users/{user}/clock-in-methods', [ClockInMethodController::class, 'update']);
+
+    // --- Idle Reports (AsuraTrack idle blocks; rows limited by role in IdleReportService) ---
+    Route::get('/idle-reports',        [IdleReportController::class, 'index']);
+    Route::get('/idle-reports/export', [IdleReportController::class, 'export']);
+
+    // --- Work Activity drawer (AsuraTrack activity, idle blocks, signed R2 screenshots; read-only) ---
+    Route::get('/time-logs/{timeLog}/work-activity', [WorkActivityController::class, 'show']);
 
     // --- Timesheets ---
     Route::get('/timesheets/subjects', [TimesheetController::class, 'subjects']);
@@ -155,6 +181,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // --- Seat Plan (user limit and per-seat pricing; one plan for the whole app) ---
     Route::get('/seat-plan', [SeatPlanController::class, 'show']);
     Route::put('/seat-plan', [SeatPlanController::class, 'update']);
+
+    // --- Desktop Tracker Settings (AsuraTrack monitoring; admin only) ---
+    Route::get('/admin/tracker-settings',                    [TrackerSettingController::class, 'index']);
+    Route::put('/admin/tracker-settings',                    [TrackerSettingController::class, 'upsert']);
+    Route::delete('/admin/tracker-settings/{trackerSetting}', [TrackerSettingController::class, 'destroy']);
 
     // --- Teams ---
     Route::apiResource('teams', TeamController::class);
@@ -298,5 +329,24 @@ Route::prefix('external')->group(function () {
         // Punch-event endpoints — one row per event, assembled server-side into a day log
         Route::post('/time-logs/punch',   [ExternalTimeLogPunchController::class, 'store']);
         Route::post('/time-logs/punches', [ExternalTimeLogPunchController::class, 'batch']);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// Desktop Tracker API — AsuraTrack (self-scoped tracker:employee tokens)
+// Every route acts only on the signed-in employee; user_id is never accepted.
+// ---------------------------------------------------------------------------
+Route::prefix('tracker')->group(function () {
+    Route::post('/auth/token', [TrackerAuthController::class, 'issue'])
+        ->middleware('throttle:10,1');
+
+    Route::middleware(['auth:sanctum', 'tracker.token:tracker:employee', 'tracker.desktop'])->group(function () {
+        Route::delete('/auth/token',          [TrackerAuthController::class, 'revoke']);
+        Route::get('/bootstrap',              [TrackerBootstrapController::class, 'show']);
+        Route::post('/punches',               [TrackerPunchController::class, 'store']);
+        Route::post('/activity/batch',        [TrackerActivityController::class, 'activity']);
+        Route::post('/idle-logs',             [TrackerActivityController::class, 'idle']);
+        Route::post('/screenshots/presign',   [TrackerScreenshotController::class, 'presign']);
+        Route::post('/screenshots/confirm',   [TrackerScreenshotController::class, 'confirm']);
     });
 });

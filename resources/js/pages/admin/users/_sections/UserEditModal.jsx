@@ -43,6 +43,7 @@ import {
     useAssignLeaveTypeMutation,
     useRemoveLeaveAssignmentMutation,
 } from '@/features/leave/leaveApi';
+import ClockInMethodTab, { ClockInMethodTabLabel } from './ClockInMethodTab';
 
 /* ─── Shared helpers ─────────────────────────────────────────────────────── */
 const ROLE_COLORS = {
@@ -2037,6 +2038,11 @@ export default function UserEditModal({ open, onClose, user }) {
             key:      'breaks',
             label:    <span className="flex items-center gap-1.5"><Timer size={13} /> Breaks</span>,
             children: <BreaksTab user={user} />,
+        },
+        {
+            key:      'clock-in-method',
+            label:    <ClockInMethodTabLabel />,
+            children: <ClockInMethodTab user={user} />,
         },
         {
             key:      'leave-credits',

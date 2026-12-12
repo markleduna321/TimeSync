@@ -27,11 +27,14 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::get('/admin/leave-monetization', fn () => Inertia::render('admin/leave-monetization/page'))->name('admin.leave-monetization');
     Route::get('/admin/thirteenth-month',   fn () => Inertia::render('admin/thirteenth-month/page'))->name('admin.thirteenth-month');
     Route::get('/admin/documents',          fn () => Inertia::render('admin/documents/page'))->name('admin.documents');
+    Route::get('/admin/tracker-settings',   fn () => Inertia::render('admin/tracker-settings/page'))
+        ->middleware('can:viewAny,App\Models\TrackerSetting')->name('admin.tracker-settings');
     Route::get('/teams',            fn () => Inertia::render('teams/page'))->name('teams.index');
     Route::get('/time/my-time',     fn () => Inertia::render('time/my-time/page'))->name('time.my-time');
     Route::get('/time/timesheets',  fn () => Inertia::render('time/timesheets/page'))->name('time.timesheets');
     Route::get('/time/attendance',  fn () => Inertia::render('time/attendance/page'))->name('time.attendance');
     Route::get('/time/payslips',    fn () => Inertia::render('time/payslips/page'))->name('time.payslips');
+    Route::get('/time/idle-reports', fn () => Inertia::render('time/idle-reports/page'))->name('time.idle-reports');
     // Proof download — web route so it streams through Laravel auth middleware
     Route::get('/attendance/corrections/{correction}/proof', [AttendanceCorrectionController::class, 'proof'])
         ->name('attendance.corrections.proof');

@@ -5,6 +5,7 @@ import { useGetTodayQuery, useGetHistoryQuery } from '@/features/timekeeping/tim
 import { useGetMyScheduleQuery } from '@/features/timekeeping/scheduleApi';
 import ClockWidget from '@/pages/home-page/_sections/ClockWidget';
 import TimeHistoryTable from './_sections/TimeHistoryTable';
+import WorkActivityDrawer from '@/features/tracker/WorkActivityDrawer';
 
 function monthLabel(year, month) {
     return new Date(year, month - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
@@ -15,6 +16,7 @@ export default function MyTimePage() {
     const [year, setYear]   = useState(now.getFullYear());
     const [month, setMonth] = useState(now.getMonth() + 1); // 1-based
     const [historyPage, setHistoryPage] = useState(1);
+    const [activityLogId, setActivityLogId] = useState(null);
 
     const monthParam = `${year}-${String(month).padStart(2, '0')}`;
 
@@ -97,8 +99,15 @@ export default function MyTimePage() {
                     isLoading={historyLoading}
                     page={historyPage}
                     onPageChange={setHistoryPage}
+                    onViewActivity={(log) => setActivityLogId(log.id)}
                 />
             </div>
+
+            <WorkActivityDrawer
+                timeLogId={activityLogId}
+                open={!!activityLogId}
+                onClose={() => setActivityLogId(null)}
+            />
         </div>
     );
 }

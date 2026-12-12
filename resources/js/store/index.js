@@ -19,6 +19,10 @@ import { leaveApi } from '@/features/leave/leaveApi';
 import { profileApi } from '@/features/profile/profileApi';
 import { adminDocumentsApi } from '@/features/admin/adminDocumentsApi';
 import { companyDocumentsApi } from '@/features/company-documents/companyDocumentsApi';
+import { trackerSettingsApi } from '@/features/tracker/trackerSettingsApi';
+import { clockInMethodApi } from '@/features/timekeeping/clockInMethodApi';
+import { idleReportsApi } from '@/features/tracker/idleReportsApi';
+import { workActivityApi } from '@/features/tracker/workActivityApi';
 import { baseQueryWithCsrf } from '@/features/csrfBaseQuery';
 
 // Base RTK Query API - extend this from `features/*` later.
@@ -57,6 +61,10 @@ const store = configureStore({
 		[profileApi.reducerPath]: profileApi.reducer,
 		[adminDocumentsApi.reducerPath]: adminDocumentsApi.reducer,
 		[companyDocumentsApi.reducerPath]: companyDocumentsApi.reducer,
+		[trackerSettingsApi.reducerPath]: trackerSettingsApi.reducer,
+		[clockInMethodApi.reducerPath]: clockInMethodApi.reducer,
+		[idleReportsApi.reducerPath]: idleReportsApi.reducer,
+		[workActivityApi.reducerPath]: workActivityApi.reducer,
 	},
 	middleware: (getDefaultMiddleware) =>
 		getDefaultMiddleware().concat(
@@ -78,6 +86,10 @@ const store = configureStore({
 			profileApi.middleware,
 			adminDocumentsApi.middleware,
 			companyDocumentsApi.middleware,
+			trackerSettingsApi.middleware,
+			clockInMethodApi.middleware,
+			idleReportsApi.middleware,
+			workActivityApi.middleware,
 		),
 });
 

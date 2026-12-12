@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'password.changed' => \App\Http\Middleware\EnsurePasswordChanged::class,
             'external.token'   => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
+            'clock.web'        => \App\Http\Middleware\EnsureWebClockInAllowed::class,
+            'tracker.token'    => \Laravel\Sanctum\Http\Middleware\CheckForAnyAbility::class,
+            'tracker.desktop'  => \App\Http\Middleware\EnsureDesktopClockInAllowed::class,
+            'session.only'     => \App\Http\Middleware\RejectApiTokens::class,
         ]);
 
         //

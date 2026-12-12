@@ -1,6 +1,6 @@
 import React from 'react';
 import { Table, Skeleton } from 'antd';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, Activity } from 'lucide-react';
 
 /* ── Helpers ──────────────────────────────────────────────────────────── */
 
@@ -102,7 +102,7 @@ function buildWeekRows(logs, year, month) {
 
 /* ── Sub-components ───────────────────────────────────────────────────── */
 
-function DayCell({ day }) {
+function DayCell({ day, onViewActivity }) {
     if (!day.inMonth) {
         return <div className="h-full w-full rounded bg-slate-50" />;
     }
@@ -115,13 +115,26 @@ function DayCell({ day }) {
     }
     const label = fmtMinutes(log.total_worked_minutes);
     return (
-        <div className="flex flex-col gap-0.5">
-            <span className="text-xs font-semibold text-slate-700">
-                {label ?? '—'}
-            </span>
-            <span className="text-[10px] text-slate-400 tabular-nums">
-                {fmtTime(log.clock_in)}
-            </span>
+        <div className="flex items-start justify-between gap-1">
+            <div className="flex flex-col gap-0.5">
+                <span className="text-xs font-semibold text-slate-700">
+                    {label ?? '—'}
+                </span>
+                <span className="text-[10px] text-slate-400 tabular-nums">
+                    {fmtTime(log.clock_in)}
+                </span>
+            </div>
+            {onViewActivity && log.id && (
+                <button
+                    type="button"
+                    onClick={() => onViewActivity(log)}
+                    className="rounded p-0.5 text-slate-300 hover:bg-indigo-50 hover:text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                    aria-label={`View activity for ${day.dateStr}`}
+                    title="View activity"
+                >
+                    <Activity size={13} />
+                </button>
+            )}
         </div>
     );
 }
@@ -147,7 +160,7 @@ function WeekTotal({ row }) {
 
 /* ── Main component ───────────────────────────────────────────────────── */
 
-export default function WeeklyGrid({ logs, year, month, isLoading }) {
+export default function WeeklyGrid({ logs, year, month, isLoading, onViewActivity }) {
     if (isLoading) {
         return (
             <div className="space-y-3 p-6">
@@ -201,7 +214,7 @@ export default function WeeklyGrid({ logs, year, month, isLoading }) {
             ),
             key,
             width: 88,
-            render: (_, row) => <DayCell day={row.days[key]} />,
+            render: (_, row) => <DayCell day={row.days[key]} onViewActivity={onViewActivity} />,
         })),
         {
             title: 'Total',

@@ -6,6 +6,7 @@ import MainLayout from '@/Layouts/MainLayout';
 import { useGetTimesheetDataQuery, useGetTimesheetSubjectsQuery } from '@/features/timekeeping/timesheetApi';
 import TimesheetSummaryCards from './_sections/TimesheetSummaryCards';
 import WeeklyGrid from './_sections/WeeklyGrid';
+import WorkActivityDrawer from '@/features/tracker/WorkActivityDrawer';
 
 const MANAGER_ROLES = ['super_admin', 'admin', 'manager', 'team_lead'];
 
@@ -23,6 +24,7 @@ export default function TimesheetsPage() {
     const [year,  setYear]           = useState(now.getFullYear());
     const [month, setMonth]          = useState(now.getMonth() + 1); // 1-based
     const [selectedUserId, setSelectedUserId] = useState(authUser?.id ?? null);
+    const [activityLogId, setActivityLogId]   = useState(null);
 
     const monthParam = `${year}-${String(month).padStart(2, '0')}`;
 
@@ -132,8 +134,15 @@ export default function TimesheetsPage() {
                     year={year}
                     month={month}
                     isLoading={isLoading}
+                    onViewActivity={(log) => setActivityLogId(log.id)}
                 />
             </div>
+
+            <WorkActivityDrawer
+                timeLogId={activityLogId}
+                open={!!activityLogId}
+                onClose={() => setActivityLogId(null)}
+            />
         </div>
     );
 }

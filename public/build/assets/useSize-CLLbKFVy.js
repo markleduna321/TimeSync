@@ -1,1 +1,0 @@
-import{R as t}from"./app-CI8n_MNS.js";import{S as n}from"./index-BcFLg0Vg.js";const s=e=>{const r=t.useContext(n);return t.useMemo(()=>e?typeof e=="string"?e??r:typeof e=="function"?e(r):r:r,[e,r])};export{s as u};

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Table, Skeleton } from 'antd';
-import { Clock } from 'lucide-react';
+import { Clock, Activity } from 'lucide-react';
 
 const STATUS_BADGE = {
     active:      'bg-emerald-50 text-emerald-700',
@@ -118,7 +118,27 @@ const COLUMNS = [
     },
 ];
 
-export default function TimeHistoryTable({ logs, meta, isLoading, page, onPageChange }) {
+export default function TimeHistoryTable({ logs, meta, isLoading, page, onPageChange, onViewActivity }) {
+    const columns = onViewActivity
+        ? [
+            ...COLUMNS,
+            {
+                title: <span className="sr-only">Activity</span>,
+                key: 'activity',
+                align: 'right',
+                render: (_, log) => (
+                    <button
+                        type="button"
+                        onClick={() => onViewActivity(log)}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors"
+                        aria-label={`View activity for ${fmtDate(log.date)}`}
+                    >
+                        <Activity size={13} /> View Activity
+                    </button>
+                ),
+            },
+        ]
+        : COLUMNS;
     if (isLoading) {
         return (
             <div className="space-y-3 p-6">
@@ -145,7 +165,7 @@ export default function TimeHistoryTable({ logs, meta, isLoading, page, onPageCh
         <Table
             rowKey="id"
             dataSource={logs}
-            columns={COLUMNS}
+            columns={columns}
             pagination={{
                 current:         page,
                 pageSize:        31,
