@@ -55,7 +55,7 @@ class LeaveCreditController extends Controller
      */
     public function userCredits(User $user): JsonResponse
     {
-        $this->authorize('update', $user); // admin/manager only
+        $this->authorize('managePayroll', $user);
 
         $year = (int) request()->query('year', now()->year);
 
@@ -84,7 +84,7 @@ class LeaveCreditController extends Controller
      */
     public function assign(Request $request, User $user): JsonResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
 
         $request->validate([
             'leave_type_id' => 'required|exists:leave_types,id',
@@ -127,7 +127,7 @@ class LeaveCreditController extends Controller
      */
     public function removeAssignment(Request $request, User $user, LeaveType $leaveType): JsonResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
 
         $year = (int) ($request->query('year') ?? now()->year);
 
@@ -145,7 +145,7 @@ class LeaveCreditController extends Controller
      */
     public function upsert(UpsertLeaveCreditRequest $request, User $user): JsonResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
 
         $year       = $request->year;
         $typeId     = $request->leave_type_id;

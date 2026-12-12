@@ -37,6 +37,7 @@ class TrackerBootstrapResource extends JsonResource
             'break_config'       => BreakConfigResource::make($this['break_config'])->resolve($request),
             'today_time_log'     => $this['today_time_log'] ? TimeLogResource::make($this['today_time_log'])->resolve($request) : null,
             'open_time_log'      => $this['open_time_log'] ? TimeLogResource::make($this['open_time_log'])->resolve($request) : null,
+            'has_stale_open_time_log' => $this['has_stale_open_time_log'],
         ];
     }
 }

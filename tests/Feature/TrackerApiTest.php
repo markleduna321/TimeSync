@@ -151,10 +151,43 @@ class TrackerApiTest extends TestCase
             ->assertJsonPath('data.user.id', $this->employee->id)
             ->assertJsonPath('data.tracker_settings.screenshot_interval_minutes', 10)
             ->assertJsonPath('data.clock_in_methods.allow_desktop', true)
+            ->assertJsonPath('data.has_stale_open_time_log', false)
             ->assertJsonPath('data.app_local_timezone', 'Asia/Manila');
 
         UserClockInMethod::where('user_id', $this->employee->id)->update(['allow_desktop' => false]);
         $this->getJson('/api/tracker/bootstrap')->assertForbidden()->assertJsonPath('code', 'desktop_clock_in_disabled');
+    }
+
+    public function test_bootstrap_flags_an_open_log_older_than_sixteen_hours(): void
+    {
+        Carbon::setTestNow('2026-12-12 12:00:00');
+        TimeLog::create([
+            'user_id' => $this->employee->id,
+            'date' => '2026-12-10',
+            'clock_in' => '2026-12-11 19:59:59',
+            'status' => 'active',
+        ]);
+        $this->asTracker($this->employee);
+
+        $this->getJson('/api/tracker/bootstrap')->assertOk()
+            ->assertJsonPath('data.open_time_log', null)
+            ->assertJsonPath('data.has_stale_open_time_log', true);
+    }
+
+    public function test_bootstrap_returns_an_open_log_inside_the_sixteen_hour_window(): void
+    {
+        Carbon::setTestNow('2026-12-12 12:00:00');
+        TimeLog::create([
+            'user_id' => $this->employee->id,
+            'date' => '2026-12-12',
+            'clock_in' => '2026-12-11 20:00:01',
+            'status' => 'active',
+        ]);
+        $this->asTracker($this->employee);
+
+        $this->getJson('/api/tracker/bootstrap')->assertOk()
+            ->assertJsonPath('data.open_time_log.status', 'active')
+            ->assertJsonPath('data.has_stale_open_time_log', false);
     }
 
     public function test_punches_fold_into_the_day_log_including_overnight_shifts(): void

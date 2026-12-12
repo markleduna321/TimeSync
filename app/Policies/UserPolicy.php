@@ -49,6 +49,20 @@ class UserPolicy
     }
 
     /**
+     * Pay settings, government contributions, deductions and leave assignments
+     * change what payroll pays. Admins only — never the user themselves, never
+     * managers (excluded from Gate::before). Only super admins manage super admins.
+     */
+    public function managePayroll(User $authUser, User $user): bool
+    {
+        if ($authUser->hasRole('super_admin')) {
+            return true;
+        }
+
+        return $authUser->hasRole('admin') && ! $user->hasRole('super_admin');
+    }
+
+    /**
      * Managers+ can view any user's timesheet.
      * Team leads can only view timesheets of their own team members.
      * Employees can only view their own.

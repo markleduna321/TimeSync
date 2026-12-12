@@ -121,8 +121,12 @@ class AuthServiceProvider extends ServiceProvider
                 || $resource === AddonPlan::class || $resource instanceof AddonPlan) {
                 return null;
             }
-            // Holiday-calendar settings affect payroll: admin-only, decided by UserPolicy.
-            if ($ability === 'manageHolidaySettings') {
+            // Holiday-calendar settings and payroll settings affect pay: admin-only, decided by UserPolicy.
+            if (in_array($ability, ['manageHolidaySettings', 'managePayroll'], true)) {
+                return null;
+            }
+            // Allowances are admin-only (UserAllowancePolicy); managers must not bypass it.
+            if ($resource === UserAllowance::class || $resource instanceof UserAllowance) {
                 return null;
             }
             if ($user->hasAnyRole(['super_admin', 'admin', 'manager'])) {

@@ -82,6 +82,7 @@ Call on start-up, every 15 minutes, and after reconnecting. **`200 OK`**:
     "app_local_timezone": "Asia/Manila",
     "server_time": "2026-12-12T01:00:00.000000Z",
     "local_date": "2026-12-12",
+    "has_stale_open_time_log": false,
     "tracker_settings": {
       "screenshot_interval_minutes": 10, "screenshot_blur": false, "multi_monitor_mode": "active",
       "idle_threshold_minutes": 5, "auto_pause_minutes": 15, "early_clock_in_minutes": 30
@@ -101,7 +102,8 @@ Call on start-up, every 15 minutes, and after reconnecting. **`200 OK`**:
 | `tracker_settings` | Already resolved (employee override → team override → company default). `screenshot_interval_minutes: 0` means screenshots are off. |
 | `schedule_overrides` | From yesterday to 30 days ahead. Check these before `time_by_day` and the default shift. |
 | `today_time_log` | The log for `local_date`, or `null`. Same shape as the [TimeLog object](./api-timelogs.md#the-timelog-object). |
-| `open_time_log` | A shift clocked in within the last 16 hours and not clocked out (may be yesterday's overnight shift), or `null`. Older open logs are not returned: ask the employee to file an Attendance Correction. |
+| `open_time_log` | A shift clocked in within the last 16 hours and not clocked out (may be yesterday's overnight shift), or `null`. |
+| `has_stale_open_time_log` | `true` when the employee's latest open log is older than 16 hours. Do not offer new punches; ask the employee to file an Attendance Correction. |
 | `server_time` | Compare with the device clock; warn the employee if they differ by more than 2 minutes. |
 
 ---

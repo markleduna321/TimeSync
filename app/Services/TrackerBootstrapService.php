@@ -42,6 +42,7 @@ class TrackerBootstrapService
             'local_date'         => $today,
             'today_time_log'     => $this->logFor($user, $today),
             'open_time_log'      => $this->openTimeLog($user),
+            'has_stale_open_time_log' => $this->hasStaleOpenTimeLog($user),
         ];
     }
 
@@ -59,5 +60,17 @@ class TrackerBootstrapService
             ->where('clock_in', '>=', now()->subHours(self::STALE_SHIFT_HOURS))
             ->orderByDesc('clock_in')
             ->first();
+    }
+
+    public function hasStaleOpenTimeLog(User $user): bool
+    {
+        $latestOpenLog = TimeLog::where('user_id', $user->id)
+            ->whereNotNull('clock_in')
+            ->whereNull('clock_out')
+            ->orderByDesc('clock_in')
+            ->first();
+
+        return $latestOpenLog !== null &&
+            $latestOpenLog->clock_in->lt(now()->subHours(self::STALE_SHIFT_HOURS));
     }
 }

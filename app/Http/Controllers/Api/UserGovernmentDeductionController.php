@@ -24,7 +24,7 @@ class UserGovernmentDeductionController extends Controller
      */
     public function index(User $user): JsonResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
 
         $settings = UserGovernmentDeductionSetting::where('user_id', $user->id)
             ->pluck('is_enabled', 'code');
@@ -44,7 +44,7 @@ class UserGovernmentDeductionController extends Controller
      */
     public function update(Request $request, User $user, string $code): JsonResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
 
         $code = strtoupper($code);
 

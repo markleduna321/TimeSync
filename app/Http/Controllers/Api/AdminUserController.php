@@ -189,6 +189,12 @@ class AdminUserController extends Controller
 
         $this->authorize('update', $user);
 
+        // Pay- and org-affecting fields are admin-only, even for your own account.
+        $sensitive = ['monthly_salary', 'department_id', 'account_id', 'roles'];
+        if (! $request->user()->hasAnyRole(['super_admin', 'admin']) && $request->hasAny($sensitive)) {
+            abort(403, 'Only admins can change salary, department, account or roles.');
+        }
+
         $data = $request->validated();
 
         if (isset($data['password']) && filled($data['password'])) {

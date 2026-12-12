@@ -14,7 +14,7 @@ class UserDeductionController extends Controller
 {
     public function index(User $user): AnonymousResourceCollection
     {
-        $this->authorize('update', $user); // admins only
+        $this->authorize('managePayroll', $user);
 
         $deductions = UserDeduction::with('deductionType', 'addedBy')
             ->where('user_id', $user->id)
@@ -27,7 +27,7 @@ class UserDeductionController extends Controller
 
     public function store(StoreUserDeductionRequest $request, User $user): UserDeductionResource
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
 
         $deduction = UserDeduction::create(array_merge(
             $request->validated(),
@@ -41,7 +41,8 @@ class UserDeductionController extends Controller
 
     public function destroy(User $user, UserDeduction $deduction): JsonResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('managePayroll', $user);
+        abort_unless($deduction->user_id === $user->id, 404);
 
         // Soft-deactivate instead of hard delete (preserves payslip history)
         $deduction->update(['is_active' => false]);
