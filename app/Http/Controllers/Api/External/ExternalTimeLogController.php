@@ -7,10 +7,15 @@ use App\Http\Requests\External\ExternalTimeLogBatchRequest;
 use App\Http\Requests\External\ExternalTimeLogRequest;
 use App\Http\Resources\TimeLogResource;
 use App\Models\TimeLog;
+use App\Services\ClockInMethodService;
 use Illuminate\Http\JsonResponse;
 
 class ExternalTimeLogController extends Controller
 {
+    public const NOT_ALLOWED = 'Biometric clock-in is not enabled for this employee.';
+
+    public function __construct(private ClockInMethodService $methods) {}
+
     /** Push a single time log entry. Idempotent via device_log_id. */
     public function store(ExternalTimeLogRequest $request): JsonResponse
     {
@@ -21,6 +26,10 @@ class ExternalTimeLogController extends Controller
             if ($existing) {
                 return (new TimeLogResource($existing))->response()->setStatusCode(200);
             }
+        }
+
+        if (! $this->methods->biometricUserIds([$data['user_id']])->contains((int) $data['user_id'])) {
+            return response()->json(['message' => self::NOT_ALLOWED, 'code' => 'biometric_not_allowed'], 403);
         }
 
         $log    = TimeLog::firstOrCreate(
@@ -42,8 +51,10 @@ class ExternalTimeLogController extends Controller
     public function batch(ExternalTimeLogBatchRequest $request): JsonResponse
     {
         $results = [];
+        $logs    = $request->validated()['logs'];
+        $allowed = $this->methods->biometricUserIds(array_column($logs, 'user_id'))->flip();
 
-        foreach ($request->validated()['logs'] as $data) {
+        foreach ($logs as $data) {
             try {
                 if (! empty($data['device_log_id'])) {
                     $existing = TimeLog::where('device_log_id', $data['device_log_id'])->first();
@@ -51,6 +62,11 @@ class ExternalTimeLogController extends Controller
                         $results[] = $this->resultRow($data, 'ok', $existing->id);
                         continue;
                     }
+                }
+
+                if (! $allowed->has((int) $data['user_id'])) {
+                    $results[] = $this->resultRow($data, 'error', null, self::NOT_ALLOWED, 'biometric_not_allowed');
+                    continue;
                 }
 
                 $log = TimeLog::firstOrCreate(
@@ -104,7 +120,7 @@ class ExternalTimeLogController extends Controller
         return 'active';
     }
 
-    private function resultRow(array $data, string $status, ?int $id, ?string $message = null): array
+    private function resultRow(array $data, string $status, ?int $id, ?string $message = null, ?string $code = null): array
     {
         return array_filter([
             'device_log_id' => $data['device_log_id'] ?? null,
@@ -112,6 +128,7 @@ class ExternalTimeLogController extends Controller
             'date'          => $data['date'],
             'id'            => $id,
             'status'        => $status,
+            'code'          => $code,
             'message'       => $message,
         ], fn ($v) => $v !== null);
     }

@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tracker.token'    => \Laravel\Sanctum\Http\Middleware\CheckForAnyAbility::class,
             'tracker.desktop'  => \App\Http\Middleware\EnsureDesktopClockInAllowed::class,
             'session.only'     => \App\Http\Middleware\RejectApiTokens::class,
+            'addon.biometric'  => \App\Http\Middleware\EnsureBiometricAddonEnabled::class,
         ]);
 
         //

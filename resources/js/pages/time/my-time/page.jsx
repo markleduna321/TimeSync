@@ -20,8 +20,11 @@ export default function MyTimePage() {
 
     const monthParam = `${year}-${String(month).padStart(2, '0')}`;
 
+    // Punches can also arrive from AsuraTrack or a kiosk, so refresh on focus too.
     const { data: todayData, isLoading: todayLoading } = useGetTodayQuery(undefined, {
-        pollingInterval: 30000,
+        pollingInterval: 15000,
+        refetchOnFocus: true,
+        refetchOnReconnect: true,
     });
     const { data: scheduleData } = useGetMyScheduleQuery();
     const { data: historyData, isLoading: historyLoading } = useGetHistoryQuery(

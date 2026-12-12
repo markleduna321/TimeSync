@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\ActivityInterval;
 use App\Models\ActivityScreenshot;
+use App\Models\AddonPlan;
 use App\Models\IdleLog;
 use App\Models\Role;
 use App\Models\TimeLog;
@@ -52,6 +53,7 @@ class TrackerApiTest extends TestCase
             }
         }
         config(['filesystems.disks.r2.bucket' => null]);
+        AddonPlan::where('code', 'asuratrack')->update(['is_enabled' => true]);
 
         $this->employee = $this->user('employee', desktop: true);
         $this->other = $this->user('employee', desktop: true);

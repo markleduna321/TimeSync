@@ -28,7 +28,8 @@ API for the **AsuraTrack** desktop app (Windows / macOS). Each employee signs in
 | Rule | Detail |
 |---|---|
 | Self-scoped | The employee is always the token owner. Sending `user_id` is a `422` validation error. |
-| Desktop App must be allowed | An admin must tick **Desktop App** in *Admin > Users > Clock-in Method*. Unticking it blocks existing tokens immediately (`403`, `code: desktop_clock_in_disabled`). |
+| AsuraTrack add-on must be on | A super admin switches it on in *Admin > Users > Add-ons*. While off, sign-in is refused and existing tokens get `403`, `code: asuratrack_addon_disabled`. |
+| Desktop App must be allowed | An admin must tick **Desktop App** in *Admin > Users > Clock-in Method* (one AsuraTrack seat each). Unticking it blocks existing tokens immediately (`403`, `code: desktop_clock_in_disabled`). |
 | Employees only | Only users with the `employee` role can use the app. |
 | UTC timestamps | Send ISO 8601 with a `Z` suffix. Other offsets are not converted. |
 | Work date | `date` is the **local shift-start date** (`APP_LOCAL_TIMEZONE`, default Asia/Manila). For a 22:00–06:00 shift every punch, including the 06:00 clock-out, uses the start date. |
@@ -58,7 +59,7 @@ Store the token with the OS keystore (`electron.safeStorage`). **One active sess
 | Status | When |
 |---|---|
 | `422` | Wrong email or password (`errors.email`) |
-| `403` | Not an employee; still on the temporary password (sign in to the web app first); Desktop App not allowed |
+| `403` | AsuraTrack add-on off; not an employee; still on the temporary password (sign in to the web app first); Desktop App not allowed |
 | `429` | Rate limit |
 
 ### DELETE `/auth/token`
@@ -290,7 +291,7 @@ Sign out
 | `200` / `201` | Success (`201`: new screenshot row) |
 | `204` | Token revoked |
 | `401` | Missing, invalid or revoked token |
-| `403` | Not a desktop token (`code: tracker_token_required`), desktop app no longer allowed (`code: desktop_clock_in_disabled`), or not eligible at sign-in |
+| `403` | Not a desktop token (`code: tracker_token_required`), AsuraTrack add-on off (`code: asuratrack_addon_disabled`), desktop app no longer allowed (`code: desktop_clock_in_disabled`), or not eligible at sign-in |
 | `404` | Resource is not yours or does not exist |
 | `422` | Validation failed — see `errors` |
 | `429` | Too many token requests |

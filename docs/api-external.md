@@ -536,7 +536,7 @@ While offline:
 | `201 Created` | New record created |
 | `204 No Content` | Success, no body (token revoke) |
 | `401 Unauthorized` | Missing or invalid token |
-| `403 Forbidden` | Token lacks `external:timekeeping` ability |
+| `403 Forbidden` | Token lacks `external:timekeeping` ability; Biometric add-on is off (`code: biometric_addon_disabled`); or the employee does not have Biometric ticked (`code: biometric_not_allowed` — in batches only that entry fails) |
 | `404 Not Found` | Resource does not exist |
 | `422 Unprocessable Entity` | Validation failed (including wrong credentials on `/auth/token`) — see `errors` object |
 | `429 Too Many Requests` | Rate limit exceeded (token endpoint) |

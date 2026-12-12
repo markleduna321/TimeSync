@@ -133,7 +133,7 @@ If an admin has turned off **TimeSync Web** in the user's Clock-in Method (Admin
 { "message": "Web clock-in is disabled for your account. Please use the biometric terminal or the AsuraTrack desktop app.", "code": "web_clock_in_disabled" }
 ```
 
-with status `403`. `GET /today` and `GET /history` are unaffected, and the external/biometric endpoints always accept punches.
+with status `403`. `GET /today` and `GET /history` are unaffected. Kiosk/biometric punches follow the separate **Biometric** tick and the Biometric add-on (see [Part B](#part-b--external-time-log-api-desktop--biometric)).
 
 ---
 
@@ -237,6 +237,8 @@ Accept: application/json
 ```
 
 Obtain the token with `POST /api/external/auth/token` — see [api-external.md → Authentication](./api-external.md#authentication). All endpoints below require the `external:timekeeping` token ability.
+
+> **Biometric add-on.** Every endpoint below returns `403` with `code: "biometric_addon_disabled"` while a super admin has the **Biometric** add-on switched off (*Admin > Users > Add-ons*). When it is on, writes are accepted only for employees with **Biometric terminal** ticked in their Clock-in Method: a single request for anyone else returns `403` with `code: "biometric_not_allowed"`, and in batches only that entry fails (`"status": "error", "code": "biometric_not_allowed"`). Re-sent duplicates are still answered as before.
 
 > ⚠️ A token can write time logs for **any** `user_id`. Treat device tokens like admin credentials: issue them from a dedicated service account, use one `device_name` per device, store them in a secure keystore, and revoke them (`DELETE /auth/token`) when a device is retired. Tokens do not expire on their own (`sanctum.expiration = null`).
 
@@ -444,7 +446,7 @@ Flushes up to **500** punches (offline queue). Punches are **sorted by `timestam
 | `200 OK` | Success / update / idempotent duplicate | All |
 | `201 Created` | Web clock-in; new day row (day-log) or applied punch | All |
 | `401 Unauthorized` | Missing/invalid session or bearer token | All |
-| `403 Forbidden` | Token lacks `external:timekeeping`; or employee rule (not an employee, breaks disabled, web clock-in turned off) | All |
+| `403 Forbidden` | Token lacks `external:timekeeping`; Biometric add-on off (`biometric_addon_disabled`) or employee not ticked for Biometric (`biometric_not_allowed`); or employee rule (not an employee, breaks disabled, web clock-in turned off) | All |
 | `409 Conflict` | Already clocked in / lunch already taken | Employee |
 | `419` | Missing/expired CSRF token on a session request | Employee |
 | `422 Unprocessable Entity` | Validation failed, or action not allowed in the current status | All |

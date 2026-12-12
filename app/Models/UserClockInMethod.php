@@ -7,10 +7,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserClockInMethod extends Model
 {
-    /** Applied when a user has no row: the methods everyone had before this setting existed. */
+    /** Applied when a user has no row. Biometric and Desktop App are paid add-ons, so both start unticked. */
     public const DEFAULTS = [
         'allow_web'       => true,
-        'allow_biometric' => true,
+        'allow_biometric' => false,
         'allow_desktop'   => false,
     ];
 

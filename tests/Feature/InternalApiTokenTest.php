@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AddonPlan;
 use App\Models\Role;
 use App\Models\User;
 use App\Models\UserClockInMethod;
@@ -46,6 +47,7 @@ class InternalApiTokenTest extends TestCase
         $this->admin = $this->user('admin');
         $this->employee = $this->user('employee');
         UserClockInMethod::create(['user_id' => $this->employee->id, 'allow_web' => true, 'allow_biometric' => true, 'allow_desktop' => true]);
+        AddonPlan::where('code', 'asuratrack')->update(['is_enabled' => true]);
     }
 
     protected function tearDown(): void

@@ -22,6 +22,8 @@ TimeSync does not talk to device hardware directly. A **bridge** — the TimeSyn
 | A TimeSync account for the bridge | Use a dedicated service account (e.g. `kiosk-lobby@company.com`). Any valid login can obtain a device token, and that token can write logs for **every** employee — do not use a personal account. |
 | HTTPS access from the bridge to the server | `https://<your-domain>/api/external/*` |
 | Each employee exists in TimeSync | The API rejects unknown `user_id` values. |
+| Biometric add-on is on | A super admin switches it on in *Admin > Users > Add-ons* and sets enough seats. While off, the whole API (except sign-in) returns `403 biometric_addon_disabled`. |
+| Biometric ticked per employee | An admin ticks **Biometric terminal** in *Admin > Users > Clock-in Method* (one seat each). Punches for anyone else return `403 biometric_not_allowed`. |
 | A way to read the device's attendance log | Vendor SDK, export file, or push protocol supported by the device. |
 
 ---
@@ -170,6 +172,8 @@ every N minutes:
 | Whole batch rejected with `422` | One invalid entry (often unknown `user_id`) | Fix or drop the entry named in `errors` and resend |
 | Lunch recorded as a short break | A `break_out` was already sent earlier that day | Make sure stray break keys are not pressed; correct via Attendance Corrections |
 | `403 Forbidden` | Token lacks the `external:timekeeping` ability (not issued by the external token endpoint) | Issue a token via `/api/external/auth/token` |
+| `403` with `biometric_addon_disabled` | The Biometric add-on is off | Ask a super admin to turn it on (*Admin > Users > Add-ons*); keep punches queued |
+| `403` / batch entry with `biometric_not_allowed` | The employee does not have Biometric ticked | Ask an admin to tick it in the employee's Clock-in Method (needs a free seat), then resend |
 | Wrong data already stored | — | Fix through **Attendance Corrections** in the web app rather than re-pushing |
 
 ---

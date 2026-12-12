@@ -242,3 +242,41 @@ Agreed constraints for every AsuraTrack phase:
   - No guarded commands run ✅
   - Tests: `php artisan test` now completes without the memory workaround — 133 tests, 125 passed, 8 failed (same 8 pre-existing Breeze/Example failures); docs link check 0 problems ✅
 - **Next Steps:** None planned. Pre-existing Breeze/Example test failures remain out of scope.
+
+### Phase 7: Biometric & AsuraTrack add-ons (super admin)
+
+- **Timestamp:** 2026-12-12 ~11:15 (+08:00)
+- **Mode:** Agent
+- **Persona(s) Active:** 🏗️ Tech Lead + ⚙️ Backend + 🖥️ Frontend + 🎨 UI/UX + 🧪 QA
+- **Decisions (user):** seat = user with the method ticked; Biometric starts ON with seats covering existing users, new users default to Biometric unticked; kiosk API enforces the add-on and per-user ticks; AsuraTrack OFF blocks only desktop sign-in/API (pages stay visible); default price ₱59, min 10 seats.
+- **Files Created:**
+  - `database/migrations/2026_12_12_000007_create_addon_plans_table.php` — `addon_plans` (unique `code`, `is_enabled`, `seats`, `price_per_seat`, `min_seats`, `updated_by`); saves today's defaults (web + biometric) for every user without a Clock-in Method row; Biometric ON with `max(10, users with biometric)` seats, AsuraTrack OFF with 10. `down()` drops the table (saved method rows kept — same values the old defaults gave).
+  - `app/Models/AddonPlan.php`, `app/Services/AddonPlanService.php` (plan/lock, used seats excluding super admins, update with seat-plan rules, `assertCanTick` under a row lock), `app/Policies/AddonPlanPolicy.php` (view: admin+, update: super admin), `app/Http/Requests/UpdateAddonPlanRequest.php`, `app/Http/Resources/AddonPlanResource.php` (pricing for super admins only), `app/Http/Controllers/Api/AddonPlanController.php`, `app/Http/Middleware/EnsureBiometricAddonEnabled.php`.
+  - `resources/js/pages/admin/users/_sections/AddonsModal.jsx`.
+  - `tests/Feature/AddonPlansTest.php` — 7 tests.
+- **Files Modified:**
+  - `app/Models/UserClockInMethod.php` — default `allow_biometric` → `false`.
+  - `app/Services/ClockInMethodService.php` — newly ticking Biometric/Desktop requires the add-on on and a free seat; `biometricUserIds()` for kiosk checks.
+  - `app/Services/TrackerAuthService.php`, `app/Http/Middleware/EnsureDesktopClockInAllowed.php` — AsuraTrack add-on check (`asuratrack_addon_disabled`).
+  - `app/Http/Controllers/Api/External/ExternalTimeLogController.php`, `ExternalTimeLogPunchController.php` — per-user Biometric check (single 403 / batch entry error, `biometric_not_allowed`); duplicates still answered first. Folding logic unchanged.
+  - `app/Providers/AuthServiceProvider.php`, `bootstrap/app.php`, `routes/api.php` — policy + exclusion, `addon.biometric` alias on the external data routes, `GET /api/addon-plans`, `PUT /api/addon-plans/{code}`.
+  - `resources/js/features/users/usersApi.js` — `getAddonPlans` / `updateAddonPlan` (`AddonPlan` tag; user create/update/delete also invalidate it).
+  - `resources/js/pages/admin/users/page.jsx` — super-admin "Add-ons" button + modal.
+  - `resources/js/pages/admin/users/_sections/ClockInMethodTab.jsx` — add-on status/seat badge, disabled checkbox with reason when off/full (unless already ticked), add-on refetch after save, new defaults.
+  - Tests: `ClockInMethodTest.php` (new default; biometric punch now needs the tick), `TrackerApiTest.php`, `InternalApiTokenTest.php` (enable AsuraTrack in set-up).
+  - Docs: `api-timelogs.md`, `api-external.md`, `api-tracker.md`, `biometric-integration.md`, `TIMESYNC_USER_GUIDE.txt` (new 2.10).
+- **Not modified:** `time_logs` / `time_log_punches` schemas, attendance, payroll, punch folding.
+- **Issues Encountered:** Typo in one docs error code (`biometric_add_on_disabled`).
+- **Resolution:** Corrected to `biometric_addon_disabled`.
+- **QA Checklist Result:**
+  - Plain JS ✅ · `web.php` untouched ✅ · `api.php` JSON only ✅
+  - Form Request for PUT ✅ · Policy + `Gate::before` exclusion ✅ · Resources ✅ · Migration `down()` ✅ (tested) · Service for logic ✅
+  - `invalidatesTags` on mutations ✅ · 422 errors inline (add-on fields; tab checkbox errors) ✅
+  - No `<a>` tags ✅ · Persistent layout ✅ · No `components/ui` changes ✅ · Naming/placement ✅ · No new API slice (endpoints added to `usersApi`, already registered) ✅
+  - Loading spinners, unsaved-changes hint, toasts, amber warning before switching off ✅ · No destructive deletes ✅
+  - Labelled switches/inputs, progressbars with ARIA, disabled checkbox reasons — Code-level ✅ — requires browser verification
+  - Responsive (1 → 3 column inputs) — Code-level ✅ — requires browser verification
+  - Super admin only changes; admins view usage; managers 403 ✅ · No guarded commands run ✅
+  - Tests: `AddonPlansTest` 7/7; full suite 142 tests, 134 passed, 8 failed — same 8 pre-existing Breeze/Example failures; esbuild bundle 0 errors/0 warnings; docs link check 0 problems ✅
+- **Action required by user:** `php artisan migrate` (creates `addon_plans`, saves existing users' methods, sizes Biometric seats). Turn AsuraTrack ON in *Add-ons* before rolling out the desktop app.
+- **Next Steps:** None planned.

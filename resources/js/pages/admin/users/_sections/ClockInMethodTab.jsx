@@ -5,6 +5,7 @@ import {
     useGetUserClockInMethodsQuery,
     useUpdateUserClockInMethodsMutation,
 } from '@/features/timekeeping/clockInMethodApi';
+import { useGetAddonPlansQuery } from '@/features/users/usersApi';
 
 const METHODS = [
     {
@@ -17,17 +18,19 @@ const METHODS = [
         field: 'allow_biometric',
         icon:  FingerprintPattern,
         label: 'Biometric terminal',
-        help:  'For reference. Punches from biometric terminals are always accepted.',
+        addon: 'biometric',
+        help:  'Allows punching in at biometric terminals. Uses one Biometric add-on seat.',
     },
     {
         field: 'allow_desktop',
         icon:  MonitorCog,
         label: 'Desktop App (AsuraTrack)',
-        help:  'Allows signing in to the AsuraTrack desktop tracker to clock in and record work activity.',
+        addon: 'asuratrack',
+        help:  'Allows signing in to the AsuraTrack desktop tracker to clock in and record work activity. Uses one AsuraTrack add-on seat.',
     },
 ];
 
-const DEFAULTS = { allow_web: true, allow_biometric: true, allow_desktop: false };
+const DEFAULTS = { allow_web: true, allow_biometric: false, allow_desktop: false };
 
 export function ClockInMethodTabLabel() {
     return <span className="flex items-center gap-1.5"><LogIn size={13} /> Clock-in Method</span>;
@@ -39,7 +42,21 @@ export default function ClockInMethodTab({ user }) {
     const [saved, setSaved]   = useState(false);
 
     const { data, isLoading } = useGetUserClockInMethodsQuery(user?.id, { skip: !user?.id });
+    const { data: addonData, refetch: refetchAddons } = useGetAddonPlansQuery();
     const [update, { isLoading: saving }] = useUpdateUserClockInMethodsMutation();
+
+    const addons = Object.fromEntries((addonData?.data ?? []).map((a) => [a.code, a]));
+    const savedMethods = data?.data ?? DEFAULTS;
+    const isSuperAdminTarget = (user?.roles ?? []).some((r) => (r?.slug ?? r) === 'super_admin');
+
+    /** Why this method cannot be newly ticked, or null. Already-ticked methods can always stay ticked. */
+    function lockReason(method) {
+        const addon = method.addon && addons[method.addon];
+        if (!addon || savedMethods[method.field]) return null;
+        if (!addon.is_enabled) return `The ${addon.name} add-on is off. Ask your super admin to turn it on.`;
+        if (!isSuperAdminTarget && addon.remaining <= 0) return `All ${addon.seats} ${addon.name} seats are in use.`;
+        return null;
+    }
 
     useEffect(() => {
         const m = data?.data;
@@ -64,6 +81,7 @@ export default function ClockInMethodTab({ user }) {
         }
         try {
             await update({ userId: user.id, ...form }).unwrap();
+            refetchAddons();
             setSaved(true);
             message.success('Clock-in methods saved.');
             setTimeout(() => setSaved(false), 3000);
@@ -84,14 +102,20 @@ export default function ClockInMethodTab({ user }) {
 
             <fieldset className="space-y-2" aria-describedby={errors.methods ? 'clock-methods-error' : undefined}>
                 <legend className="sr-only">Allowed clock-in methods</legend>
-                {METHODS.map(({ field, icon: Icon, label, help }) => {
+                {METHODS.map((method) => {
+                    const { field, icon: Icon, label, help } = method;
                     const id = `clock-method-${field}`;
                     const checked = !!form[field];
+                    const locked = lockReason(method);
+                    const disabled = saving || (!!locked && !checked);
+                    const addon = method.addon && addons[method.addon];
                     return (
                         <label
                             key={field}
                             htmlFor={id}
-                            className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-indigo-500 ${
+                            className={`flex items-start gap-3 rounded-xl border px-4 py-3 transition-colors focus-within:ring-2 focus-within:ring-indigo-500 ${
+                                disabled && !saving ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+                            } ${
                                 checked ? 'border-indigo-300 bg-indigo-50/60' : 'border-slate-200 bg-white hover:border-slate-300'
                             }`}
                         >
@@ -100,13 +124,24 @@ export default function ClockInMethodTab({ user }) {
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggle(field)}
-                                disabled={saving}
+                                disabled={disabled}
+                                aria-describedby={`${id}-help`}
                                 className="mt-1 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
                             />
                             <Icon size={18} className={`mt-0.5 shrink-0 ${checked ? 'text-indigo-600' : 'text-slate-400'}`} />
-                            <span>
-                                <span className="block text-sm font-medium text-slate-700">{label}</span>
+                            <span id={`${id}-help`}>
+                                <span className="flex flex-wrap items-center gap-2 text-sm font-medium text-slate-700">
+                                    {label}
+                                    {addon && (
+                                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                            addon.is_enabled ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                                        }`}>
+                                            {addon.is_enabled ? `${addon.name} · ${addon.used}/${addon.seats} seats` : `${addon.name} add-on off`}
+                                        </span>
+                                    )}
+                                </span>
                                 <span className="block text-xs text-slate-500">{help}</span>
+                                {locked && !checked && <span className="mt-1 block text-xs text-amber-600">{locked}</span>}
                                 {errors[field] && <span className="mt-1 block text-xs text-rose-600">{errors[field][0]}</span>}
                             </span>
                         </label>
@@ -116,7 +151,7 @@ export default function ClockInMethodTab({ user }) {
             {errors.methods && <p id="clock-methods-error" className="text-xs text-rose-600">{errors.methods[0]}</p>}
 
             {!data?.data?.updated_at && (
-                <p className="text-xs text-slate-400">Using the defaults (TimeSync Web and Biometric) until you save.</p>
+                <p className="text-xs text-slate-400">Using the default (TimeSync Web only) until you save.</p>
             )}
 
             <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-2">

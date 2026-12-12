@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Account;
+use App\Models\AddonPlan;
 use App\Models\AllowanceType;
 use App\Models\AttendanceCorrection;
 use App\Models\CompanyDocument;
@@ -29,6 +30,7 @@ use App\Models\UserExperience;
 use App\Models\UserProfile;
 use App\Models\UserSignature;
 use App\Policies\AccountPolicy;
+use App\Policies\AddonPlanPolicy;
 use App\Policies\AllowanceTypePolicy;
 use App\Policies\AttendanceCorrectionPolicy;
 use App\Policies\BreakConfigPolicy;
@@ -87,6 +89,7 @@ class AuthServiceProvider extends ServiceProvider
         TrackerSetting::class => TrackerSettingPolicy::class,
         UserClockInMethod::class => ClockInMethodPolicy::class,
         IdleLog::class => IdleLogPolicy::class,
+        AddonPlan::class => AddonPlanPolicy::class,
         UserDocument::class => UserDocumentPolicy::class,
         UserExperience::class => UserExperiencePolicy::class,
         UserProfile::class => UserProfilePolicy::class,
@@ -105,6 +108,7 @@ class AuthServiceProvider extends ServiceProvider
         // The seat plan is changed by super admins only.
         // Desktop tracker settings are admin-only, so managers must not bypass that policy.
         // Clock-in methods are admin-only too (each user may read their own).
+        // Add-ons (biometric / AsuraTrack seats and pricing) are changed by super admins only.
         Gate::before(function ($user, $ability, array $arguments) {
             $resource = $arguments[0] ?? null;
             if ($resource === CompanyDocument::class || $resource instanceof CompanyDocument
@@ -113,7 +117,8 @@ class AuthServiceProvider extends ServiceProvider
                 || $resource === HolidayCountry::class || $resource instanceof HolidayCountry
                 || $resource === SeatPlan::class || $resource instanceof SeatPlan
                 || $resource === TrackerSetting::class || $resource instanceof TrackerSetting
-                || $resource === UserClockInMethod::class || $resource instanceof UserClockInMethod) {
+                || $resource === UserClockInMethod::class || $resource instanceof UserClockInMethod
+                || $resource === AddonPlan::class || $resource instanceof AddonPlan) {
                 return null;
             }
             // Holiday-calendar settings affect payroll: admin-only, decided by UserPolicy.

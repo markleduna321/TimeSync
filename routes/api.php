@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Tracker\TrackerBootstrapController;
 use App\Http\Controllers\Api\Tracker\TrackerPunchController;
 use App\Http\Controllers\Api\Tracker\TrackerScreenshotController;
 use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\AddonPlanController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AllowanceTypeController;
 use App\Http\Controllers\Api\AttendanceController;
@@ -182,6 +183,10 @@ Route::middleware(['auth:sanctum', 'session.only'])->group(function () {
     Route::get('/seat-plan', [SeatPlanController::class, 'show']);
     Route::put('/seat-plan', [SeatPlanController::class, 'update']);
 
+    // --- Add-ons (Biometric / AsuraTrack seats and pricing; super admin changes, admins view usage) ---
+    Route::get('/addon-plans',                    [AddonPlanController::class, 'index']);
+    Route::put('/addon-plans/{addonPlan:code}',   [AddonPlanController::class, 'update']);
+
     // --- Desktop Tracker Settings (AsuraTrack monitoring; admin only) ---
     Route::get('/admin/tracker-settings',                    [TrackerSettingController::class, 'index']);
     Route::put('/admin/tracker-settings',                    [TrackerSettingController::class, 'upsert']);
@@ -320,15 +325,18 @@ Route::prefix('external')->group(function () {
     Route::middleware(['auth:sanctum', 'external.token:external:timekeeping'])->group(function () {
         Route::delete('/auth/token', [AuthTokenController::class, 'revoke']);
 
-        Route::get('/users',       [ExternalUserController::class, 'index']);
-        Route::get('/users/{user}', [ExternalUserController::class, 'show']);
+        // Refused while the Biometric add-on is off.
+        Route::middleware('addon.biometric')->group(function () {
+            Route::get('/users',       [ExternalUserController::class, 'index']);
+            Route::get('/users/{user}', [ExternalUserController::class, 'show']);
 
-        Route::post('/time-logs',        [ExternalTimeLogController::class, 'store']);
-        Route::post('/time-logs/batch',   [ExternalTimeLogController::class, 'batch']);
+            Route::post('/time-logs',        [ExternalTimeLogController::class, 'store']);
+            Route::post('/time-logs/batch',   [ExternalTimeLogController::class, 'batch']);
 
-        // Punch-event endpoints — one row per event, assembled server-side into a day log
-        Route::post('/time-logs/punch',   [ExternalTimeLogPunchController::class, 'store']);
-        Route::post('/time-logs/punches', [ExternalTimeLogPunchController::class, 'batch']);
+            // Punch-event endpoints — one row per event, assembled server-side into a day log
+            Route::post('/time-logs/punch',   [ExternalTimeLogPunchController::class, 'store']);
+            Route::post('/time-logs/punches', [ExternalTimeLogPunchController::class, 'batch']);
+        });
     });
 });
 

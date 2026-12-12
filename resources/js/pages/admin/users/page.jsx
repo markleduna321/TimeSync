@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import MainLayout from '@/Layouts/MainLayout';
-import { Search, UserPlus, Users, X } from 'lucide-react';
+import { Puzzle, Search, UserPlus, Users, X } from 'lucide-react';
 import { Modal, Select, Spin } from 'antd';
 import { usePage } from '@inertiajs/react';
 import { useGetUsersQuery, useDeleteUserMutation, useGetSeatPlanQuery } from '@/features/users/usersApi';
@@ -9,6 +9,7 @@ import UserTable from './_sections/UserTable';
 import UserFormModal from './_sections/UserFormModal';
 import UserEditModal from './_sections/UserEditModal';
 import UserLimitModal from './_sections/UserLimitModal';
+import AddonsModal from './_sections/AddonsModal';
 
 const ALL_ROLE_OPTIONS = [
     { value: 'super_admin', label: 'Super Admin' },
@@ -32,6 +33,7 @@ export default function AdminUsersPage() {
     const [page, setPage]               = useState(1);
     const [createOpen, setCreateOpen]   = useState(false);
     const [limitOpen, setLimitOpen]     = useState(false);
+    const [addonsOpen, setAddonsOpen]   = useState(false);
     const [editingUser, setEditingUser] = useState(null);
 
     const { data: planData, isLoading: planLoading } = useGetSeatPlanQuery(undefined, { skip: !canViewLimit });
@@ -157,6 +159,15 @@ export default function AdminUsersPage() {
                             )}
                         </button>
                     )}
+                    {isSuperAdmin && (
+                        <button
+                            onClick={() => setAddonsOpen(true)}
+                            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors"
+                        >
+                            <Puzzle size={15} />
+                            Add-ons
+                        </button>
+                    )}
                     <button
                         onClick={openCreate}
                         className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors"
@@ -261,6 +272,14 @@ export default function AdminUsersPage() {
                 <UserLimitModal
                     open={limitOpen}
                     onClose={() => setLimitOpen(false)}
+                />
+            )}
+
+            {/* Add-ons: Biometric and AsuraTrack switches, seats and pricing (super admin only) */}
+            {isSuperAdmin && (
+                <AddonsModal
+                    open={addonsOpen}
+                    onClose={() => setAddonsOpen(false)}
                 />
             )}
 

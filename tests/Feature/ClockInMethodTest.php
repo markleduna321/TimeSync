@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AddonPlan;
 use App\Models\Role;
 use App\Models\TimeLog;
 use App\Models\User;
@@ -79,7 +80,7 @@ class ClockInMethodTest extends TestCase
         );
     }
 
-    public function test_users_without_a_row_keep_web_and_biometric(): void
+    public function test_users_without_a_row_only_have_web(): void
     {
         $this->getJson('/api/clock-in-methods/me')->assertUnauthorized();
 
@@ -87,7 +88,7 @@ class ClockInMethodTest extends TestCase
             ->assertExactJson(['data' => [
                 'user_id' => $this->employee->id,
                 'allow_web' => true,
-                'allow_biometric' => true,
+                'allow_biometric' => false,
                 'allow_desktop' => false,
                 'updated_at' => null,
             ]]);
@@ -96,6 +97,7 @@ class ClockInMethodTest extends TestCase
 
     public function test_only_admins_can_change_methods_and_users_only_read_their_own(): void
     {
+        AddonPlan::where('code', 'asuratrack')->update(['is_enabled' => true]);
         $body = ['allow_web' => false, 'allow_biometric' => true, 'allow_desktop' => true];
 
         foreach ([$this->manager, $this->employee] as $user) {
@@ -155,18 +157,25 @@ class ClockInMethodTest extends TestCase
         $this->assertSame(1, TimeLog::where('user_id', $this->employee->id)->count());
     }
 
-    public function test_biometric_punches_are_accepted_whatever_the_methods(): void
+    public function test_biometric_punches_need_biometric_ticked(): void
     {
-        $this->setMethods($this->employee, web: false, biometric: false, desktop: true);
-        Sanctum::actingAs($this->admin, ['external:timekeeping']);
-
-        $this->postJson('/api/external/time-logs/punch', [
+        $punch = fn () => [
             'device_log_id' => (string) Str::uuid(),
             'user_id' => $this->employee->id,
             'date' => '2026-12-12',
             'timestamp' => '2026-12-12T00:02:00Z',
             'log_type' => 'clock_in',
-        ])->assertCreated()->assertJsonPath('result', 'applied');
+        ];
+        Sanctum::actingAs($this->admin, ['external:timekeeping']);
+
+        // Biometric unticked (the default for new users): refused, nothing written.
+        $this->postJson('/api/external/time-logs/punch', $punch())->assertForbidden()
+            ->assertJsonPath('code', 'biometric_not_allowed');
+        $this->assertDatabaseCount('time_logs', 0);
+
+        // Web is irrelevant to the kiosk; only the Biometric tick counts.
+        $this->setMethods($this->employee, web: false, biometric: true, desktop: false);
+        $this->postJson('/api/external/time-logs/punch', $punch())->assertCreated()->assertJsonPath('result', 'applied');
 
         $this->assertDatabaseHas('time_logs', ['user_id' => $this->employee->id, 'status' => 'active']);
     }

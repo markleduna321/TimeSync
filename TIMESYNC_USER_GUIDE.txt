@@ -21,6 +21,7 @@ TABLE OF CONTENTS
     2.7  Creating Users
     2.8  Setting Up Teams
     2.9  Setting the User Limit (Super Admin only)
+    2.10 Add-ons: Biometric and AsuraTrack (Super Admin only)
   PART 3 — PER-USER CONFIGURATION (Admin)
     3.1  Assigning a Work Schedule
     3.2  Assigning Break Configuration
@@ -332,6 +333,50 @@ Notes:
     seat plan is turned back on.
   - Deleting a user frees their place.
   - Changing a super admin to an ordinary role needs a free place.
+
+
+------------------------------------------------------------------------
+2.10  Add-ons: Biometric and AsuraTrack (Super Admin only)
+------------------------------------------------------------------------
+
+Go to:  Admin > Users  > "Add-ons" button (beside "User Limit")
+
+Only super admins see this button. It has one card per add-on:
+
+  Biometric     Punching in at biometric terminals (kiosks).
+  AsuraTrack    The AsuraTrack desktop app (timekeeping and activity
+                monitoring).
+
+Each card has:
+
+  On / Off        OFF refuses that method for everyone:
+                    Biometric OFF   kiosks are refused (sign-in still
+                                    works so devices stay configured).
+                    AsuraTrack OFF  the desktop app cannot sign in and
+                                    signed-in apps are stopped. Recorded
+                                    activity and screenshots stay
+                                    viewable.
+  Seats           How many users may use the add-on. Cannot be lower
+                  than Minimum seats or, while ON, than the users
+                  already using it.
+  Price per seat  Default ₱59. Shows the cost (Seats x Price per seat).
+                  Nothing is charged.
+  Minimum seats   Default 10.
+
+Click "Save <add-on>" on each card to apply.
+
+Who uses a seat:
+  A user uses a Biometric seat when "Biometric terminal" is ticked in
+  their Clock-in Method tab, and an AsuraTrack seat when "Desktop App"
+  is ticked. Super admins never use a seat.
+
+  - Admins can only tick a method while its add-on is ON and a seat is
+    free; otherwise the checkbox is disabled with the reason.
+  - Unticking always works and frees the seat.
+  - New users start with TimeSync Web only. Users that existed before
+    add-ons were introduced kept Biometric ticked, and the Biometric
+    seats were set to cover them.
+  - Kiosk punches are accepted only for users with Biometric ticked.
 
 
 ================================================================================

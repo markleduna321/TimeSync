@@ -7,11 +7,14 @@ use App\Http\Requests\External\ExternalPunchBatchRequest;
 use App\Http\Requests\External\ExternalPunchRequest;
 use App\Models\TimeLog;
 use App\Models\TimeLogPunch;
+use App\Services\ClockInMethodService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 class ExternalTimeLogPunchController extends Controller
 {
+    public function __construct(private ClockInMethodService $methods) {}
+
     /** Apply a single punch event from the desktop. */
     public function store(ExternalPunchRequest $request): JsonResponse
     {
@@ -19,6 +22,10 @@ class ExternalTimeLogPunchController extends Controller
 
         if (TimeLogPunch::where('device_log_id', $data['device_log_id'])->exists()) {
             return response()->json(['status' => 'ok', 'result' => 'skipped'], 200);
+        }
+
+        if (! $this->methods->biometricUserIds([$data['user_id']])->contains((int) $data['user_id'])) {
+            return response()->json(['message' => ExternalTimeLogController::NOT_ALLOWED, 'code' => 'biometric_not_allowed'], 403);
         }
 
         DB::transaction(function () use ($data) {
@@ -48,11 +55,17 @@ class ExternalTimeLogPunchController extends Controller
             ->values();
 
         $results = [];
+        $allowed = $this->methods->biometricUserIds($punches->pluck('user_id')->all())->flip();
 
         foreach ($punches as $data) {
             try {
                 if (TimeLogPunch::where('device_log_id', $data['device_log_id'])->exists()) {
                     $results[] = $this->row($data, 'ok', 'skipped');
+                    continue;
+                }
+
+                if (! $allowed->has((int) $data['user_id'])) {
+                    $results[] = $this->row($data, 'error', null, ExternalTimeLogController::NOT_ALLOWED, 'biometric_not_allowed');
                     continue;
                 }
 
@@ -138,7 +151,7 @@ class ExternalTimeLogPunchController extends Controller
         $log->save();
     }
 
-    private function row(array $data, string $status, ?string $result, ?string $message = null): array
+    private function row(array $data, string $status, ?string $result, ?string $message = null, ?string $code = null): array
     {
         return array_filter([
             'device_log_id' => $data['device_log_id'],
@@ -147,6 +160,7 @@ class ExternalTimeLogPunchController extends Controller
             'log_type'      => $data['log_type'],
             'status'        => $status,
             'result'        => $result,
+            'code'          => $code,
             'message'       => $message,
         ], fn ($v) => $v !== null);
     }

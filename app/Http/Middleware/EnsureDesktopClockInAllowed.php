@@ -26,6 +26,10 @@ class EnsureDesktopClockInAllowed
             return response()->json(['message' => 'A desktop app token is required.', 'code' => 'tracker_token_required'], 403);
         }
 
+        if (! $this->auth->addonActive()) {
+            return response()->json(['message' => TrackerAuthService::ADDON_OFF_MESSAGE, 'code' => 'asuratrack_addon_disabled'], 403);
+        }
+
         if ($reason = $this->auth->denialReason($user)) {
             return response()->json(['message' => $reason, 'code' => 'desktop_clock_in_disabled'], 403);
         }

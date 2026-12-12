@@ -15,8 +15,11 @@ function peso(val) {
 }
 
 export default function EmployeeDashboard() {
+    // Punches can also arrive from AsuraTrack or a kiosk, so refresh on focus too.
     const { data: todayData, isLoading: todayLoading } = useGetTodayQuery(undefined, {
-        pollingInterval: 30000,
+        pollingInterval: 15000,
+        refetchOnFocus: true,
+        refetchOnReconnect: true,
     });
     const { data: scheduleData } = useGetMyScheduleQuery();
     const { data: kpisData }     = useGetEmployeeKpisQuery(undefined, { pollingInterval: 60000 });

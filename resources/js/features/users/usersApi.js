@@ -4,7 +4,7 @@ import { baseQueryWithCsrf } from '@/features/csrfBaseQuery';
 export const usersApi = createApi({
     reducerPath: 'usersApi',
     baseQuery: baseQueryWithCsrf('/api'),
-    tagTypes: ['User', 'SeatPlan'],
+    tagTypes: ['User', 'SeatPlan', 'AddonPlan'],
     // Do not retain the cache after components unmount (e.g. on logout/login
     // the Redux store persists across Inertia SPA navigations, so stale
     // cross-session data would be served to the next logged-in user).
@@ -33,15 +33,15 @@ export const usersApi = createApi({
         // Adding, removing or re-roling a user changes how many seats are in use.
         createUser: builder.mutation({
             query: (body) => ({ url: '/admin/users', method: 'POST', body }),
-            invalidatesTags: [{ type: 'User', id: 'LIST' }, 'SeatPlan'],
+            invalidatesTags: [{ type: 'User', id: 'LIST' }, 'SeatPlan', 'AddonPlan'],
         }),
         updateUser: builder.mutation({
             query: ({ id, ...body }) => ({ url: `/admin/users/${id}`, method: 'PATCH', body }),
-            invalidatesTags: (_r, _e, { id }) => [{ type: 'User', id }, { type: 'User', id: 'LIST' }, 'SeatPlan'],
+            invalidatesTags: (_r, _e, { id }) => [{ type: 'User', id }, { type: 'User', id: 'LIST' }, 'SeatPlan', 'AddonPlan'],
         }),
         deleteUser: builder.mutation({
             query: (id) => ({ url: `/admin/users/${id}`, method: 'DELETE' }),
-            invalidatesTags: [{ type: 'User', id: 'LIST' }, 'SeatPlan'],
+            invalidatesTags: [{ type: 'User', id: 'LIST' }, 'SeatPlan', 'AddonPlan'],
         }),
 
         /* ── Seat plan: user limit, on/off switch and per-seat pricing ── */
@@ -52,6 +52,16 @@ export const usersApi = createApi({
         updateSeatPlan: builder.mutation({
             query: (body) => ({ url: '/seat-plan', method: 'PUT', body }),
             invalidatesTags: ['SeatPlan'],
+        }),
+
+        /* ── Add-ons: Biometric and AsuraTrack switches, seats and pricing ── */
+        getAddonPlans: builder.query({
+            query: () => '/addon-plans',
+            providesTags: ['AddonPlan'],
+        }),
+        updateAddonPlan: builder.mutation({
+            query: ({ code, ...body }) => ({ url: `/addon-plans/${code}`, method: 'PUT', body }),
+            invalidatesTags: ['AddonPlan'],
         }),
     }),
 });
@@ -64,4 +74,6 @@ export const {
     useDeleteUserMutation,
     useGetSeatPlanQuery,
     useUpdateSeatPlanMutation,
+    useGetAddonPlansQuery,
+    useUpdateAddonPlanMutation,
 } = usersApi;
