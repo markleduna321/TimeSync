@@ -939,9 +939,17 @@ class PayslipComputationService
         ];
     }
 
+    /**
+     * PD 851: total basic pay of the year's regular (first/second cutoff) payslips that
+     * have been released, ÷ 12. Earlier 13th-month payslips are never counted.
+     */
     public function computeAnnual13thMonth(\App\Models\User $employee, int $year): array
     {
-        $payslips   = Payslip::where('user_id', $employee->id)->where('status', 'released')->whereYear('period_start', $year)->get();
+        $payslips   = Payslip::where('user_id', $employee->id)
+            ->where('status', 'released')
+            ->whereIn('cutoff_type', ['first', 'second'])
+            ->whereYear('period_start', $year)
+            ->get();
         $sumBasic   = $payslips->sum('basic_pay');
         $amount     = $this->computeThirteenthMonth((float)$sumBasic);
         $nonTaxable = min(90000.0, $amount);

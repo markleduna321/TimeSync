@@ -111,6 +111,13 @@ export default function PayslipDetailModal({ open, onClose, payslipId }) {
                     {p.cutoff_type === '13th_month' && (
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 mb-2">Monthly Basic Pay Breakdown</p>
+                            {p.is_outdated && (
+                                <div role="status" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                    Payslips were released after this draft was generated. The current total gives{' '}
+                                    <span className="font-semibold">{fmtCurrency(p.computed_amount)}</span>.
+                                    Generate again on the 13th Month page to update it.
+                                </div>
+                            )}
                             <div className="divide-y divide-slate-50 rounded-xl border border-slate-100 overflow-hidden">
                                 {(p.monthly_breakdown ?? []).map((row) => (
                                     <div key={row.month} className="flex items-center justify-between px-3 py-1.5">

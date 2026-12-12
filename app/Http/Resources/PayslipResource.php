@@ -45,6 +45,7 @@ class PayslipResource extends JsonResource
             'generated_by'      => $this->whenLoaded('generatedBy', fn () => $this->generatedBy?->name),
             'released_at'       => $this->released_at?->toISOString(),
             'created_at'        => $this->created_at?->toISOString(),
+            'updated_at'        => $this->updated_at?->toISOString(),
             'lines'             => $this->whenLoaded('lines', fn () =>
                 $this->lines->map(fn ($l) => [
                     'id'          => $l->id,
@@ -56,32 +57,44 @@ class PayslipResource extends JsonResource
                     'is_taxable'  => $l->is_taxable,
                 ])->values()
             ),
-            'monthly_breakdown' => $this->when(
-                $this->cutoff_type === '13th_month',
-                function () {
-                    $year = (int) $this->period_start?->format('Y');
-                    $rows = \App\Models\Payslip::select('period_start', 'basic_pay')
-                        ->where('user_id', $this->user_id)
-                        ->where('status', 'released')
-                        ->whereYear('period_start', $year)
-                        ->whereIn('cutoff_type', ['first', 'second'])
-                        ->orderBy('period_start')
-                        ->get();
+            $this->mergeWhen($this->cutoff_type === '13th_month', fn () => $this->thirteenthMonthDetails()),
+        ];
+    }
 
-                    $byMonth = [];
-                    foreach ($rows as $ps) {
-                        $num  = (int) $ps->period_start->format('n');
-                        $name = $ps->period_start->format('F');
-                        if (!isset($byMonth[$num])) {
-                            $byMonth[$num] = ['month' => $name, 'basic_pay' => 0.0];
-                        }
-                        $byMonth[$num]['basic_pay'] = round($byMonth[$num]['basic_pay'] + (float) $ps->basic_pay, 2);
-                    }
+    /**
+     * Live monthly breakdown of the year's released regular payslips, the total it gives,
+     * and whether a draft's stored amount no longer matches it (payslips released since).
+     */
+    private function thirteenthMonthDetails(): array
+    {
+        $year = (int) $this->period_start?->format('Y');
+        $rows = \App\Models\Payslip::select('period_start', 'basic_pay')
+            ->where('user_id', $this->user_id)
+            ->where('status', 'released')
+            ->whereYear('period_start', $year)
+            ->whereIn('cutoff_type', ['first', 'second'])
+            ->orderBy('period_start')
+            ->get();
 
-                    ksort($byMonth);
-                    return array_values($byMonth);
-                }
-            ),
+        $byMonth = [];
+        foreach ($rows as $ps) {
+            $num  = (int) $ps->period_start->format('n');
+            $name = $ps->period_start->format('F');
+            if (!isset($byMonth[$num])) {
+                $byMonth[$num] = ['month' => $name, 'basic_pay' => 0.0];
+            }
+            $byMonth[$num]['basic_pay'] = round($byMonth[$num]['basic_pay'] + (float) $ps->basic_pay, 2);
+        }
+        ksort($byMonth);
+
+        $total    = round((float) $rows->sum('basic_pay'), 2);
+        $expected = round($total / 12.0, 2);
+
+        return [
+            'monthly_breakdown'    => array_values($byMonth),
+            'computed_basic_total' => $total,
+            'computed_amount'      => $expected,
+            'is_outdated'          => $this->status === 'draft' && abs($expected - (float) $this->basic_pay) >= 0.01,
         ];
     }
 }

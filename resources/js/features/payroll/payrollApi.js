@@ -140,7 +140,8 @@ export const payrollApi = createApi({
         }),
         generateThirteenthMonths: builder.mutation({
             query: (body) => ({ url: '/13th-month/generate', method: 'POST', body }),
-            invalidatesTags: [{ type: 'Payslip', id: 'LIST' }],
+            // Existing drafts are recalculated, so cached single payslips are stale too.
+            invalidatesTags: ['Payslip'],
         }),
 
         /* ── Allowance Types ───────────────────────────────────────── */

@@ -116,9 +116,9 @@ function GeneratePanel({ year, onYearChange, onGenerated }) {
                         <p className="font-semibold mb-1">⚠ Before you proceed:</p>
                         <ul className="list-disc list-inside space-y-1 text-amber-700">
                             <li>This creates <strong>draft</strong> 13th month payslips for all employees who have released payslips in <strong>{year}</strong>.</li>
-                            <li>Employees with an existing 13th month payslip for {year} will be skipped.</li>
+                            <li>Existing <strong>drafts</strong> for {year} are recalculated with any payslips released since. Released 13th month payslips are never changed.</li>
                             <li>Drafts are visible to employees immediately. Release each one once finalised.</li>
-                            <li>Calculation: Sum of <em>Basic Pay</em> from all released payslips in {year} ÷ 12 (PD 851 / DOLE rules)</li>
+                            <li>Calculation: Sum of <em>Basic Pay</em> from all released regular payslips in {year} ÷ 12 (PD 851 / DOLE rules)</li>
                             <li>First ₱90,000 is non-taxable per TRAIN Law (BIR).</li>
                         </ul>
                     </div>
